@@ -1,6 +1,7 @@
 // Создаётся скриптом scripts/release.js
 self.MONO_ASSETS = [
  "index.html",
+ "favicon.ico",
  "manifest.webmanifest",
  "css/style.css",
  "js/agent.js",
@@ -123,6 +124,9 @@ self.MONO_ASSETS = [
  "vendor/monaco/vs/loader.js",
  "vendor/monaco/vs/nls.messages.ru.js",
  "vendor/qrcode.js",
+ "icons/apple-touch-icon.png",
+ "icons/favicon-32.png",
+ "icons/favicon.svg",
  "icons/icon-192.png",
  "icons/icon-512.png",
  "icons/maskable-512.png",
@@ -148,5 +152,6 @@ self.MONO_ASSETS = [
  "landing/logos/typescript.svg",
  "landing/logos/windows.svg",
  "landing/logos/xml.svg",
- "landing/logos/yaml.svg"
+ "landing/logos/yaml.svg",
+ "landing/og-image.jpg"
 ];

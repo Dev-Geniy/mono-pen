@@ -4,7 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
-const WEB = ['index.html', 'manifest.webmanifest', 'css', 'js', 'vendor', 'icons', 'landing'];
+const WEB = ['index.html', 'favicon.ico', 'manifest.webmanifest', 'css', 'js', 'vendor', 'icons', 'landing'];
 
 function files(entry) {
   const full = path.join(root, entry);
