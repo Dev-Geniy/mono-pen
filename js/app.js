@@ -792,6 +792,12 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
   on(window, 'message', (e) => {
     if (e.source !== $('frame').contentWindow || !e.data || e.data.mono !== 1) return;
     if (e.data.type === 'ready') { ready = true; clearTimeout(watchdog); return; }
+    // Кнопки стартовой страницы MonoPen: обучение и новый проект. Ничего опасного страница сделать не может.
+    if (e.data.type === 'action') {
+      if (e.data.action === 'tour' && !Tour.active()) Tour.start();
+      else if (e.data.action === 'new' && !document.querySelector('dialog[open]')) newDialog();
+      return;
+    }
     if (logs >= 300) return;
     const text = String(e.data.text);
     const line = h('div', { class: String(e.data.type) }, text);
