@@ -22,7 +22,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
   const TEMPLATES = {
     starter: ['Стартовый', page('Новая страница',
       '    body { font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; }\n    button { padding: 10px 20px; cursor: pointer; }',
-      '  <main>\n    <h1>Привет, mono</h1>\n    <button id="btn">Нажми</button>\n  </main>',
+      '  <main>\n    <h1>Привет, MonoPen</h1>\n    <button id="btn">Нажми</button>\n  </main>',
       "    document.getElementById('btn').onclick = () => console.log('клик');")],
     empty: ['Пустой файл', ''],
     landing: ['Лендинг', page('Лендинг',
@@ -57,10 +57,19 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     Store.save(project);
   }
 
+  const lang = () => (project && project.lang) || 'html';
+
+  function setLanguage(id) {
+    monaco.editor.setModelLanguage(editor.getModel(), Languages.monacoId(id));
+    $('langBtn').textContent = Languages.name(id);
+    $('file').accept = Languages.accept();
+  }
+
   function openProject(p) {
     persist();
     project = p;
     $('name').value = p.name;
+    setLanguage(lang());
     loading = true;
     editor.setValue(p.code);
     loading = false;
@@ -72,7 +81,33 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     if (view.preview) run();
   }
 
-  const createProject = (code, name) => openProject(Store.create(code, name));
+  function createProject(code, name, language) {
+    const p = Store.create(code, name);
+    if (language && language !== 'html') { p.lang = language; Store.save(p); }
+    openProject(p);
+    return p;
+  }
+
+  // Смена языка у открытого проекта: подсветка, проверка и предпросмотр перестраиваются.
+  function changeLanguage(id) {
+    if (id === lang()) return;
+    project.lang = id;
+    project.updated = Date.now();
+    Store.save(project);
+    setLanguage(id);
+    check();
+    if (view.preview) run();
+    setStatus('Язык файла: ' + Languages.name(id));
+  }
+
+  function langMenu() {
+    const menu = $('langMenu');
+    menu.textContent = '';
+    for (const id of Object.keys(Languages.LIST)) {
+      menu.append(h('button', { role: 'menuitemradio', 'aria-checked': String(lang() === id), onclick: () => changeLanguage(id) },
+        Languages.name(id), Languages.canPreview(id) ? h('small', { class: 'muted' }, 'предпросмотр') : null));
+    }
+  }
 
   // Любая крупная замена идёт одним шагом, поэтому Ctrl+Z возвращает всё сразу.
   function replaceDocument(code, label) {
@@ -168,17 +203,65 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
   }
 
   /* ---------- шаги ИИ ---------- */
-  let busy = false;
+  let busy = false, started = 0, stepStarted = 0, ticker = null;
+  const LABELS = { generate: 'ИИ пишет изменения', verify: 'ИИ проверяет результат', retry: 'Замена не сошлась, ИИ исправляет ответ' };
+  const seconds = (from) => ((Date.now() - from) / 1000).toFixed(1) + ' с';
+
   function step(kind, text, error) {
     const steps = $('steps');
     const last = steps.lastElementChild;
-    if (last) last.classList.remove('run');
-    const li = document.createElement('li');
-    li.textContent = text;
-    li.className = error ? 'err' : (kind === 'done' ? '' : 'run');
-    steps.appendChild(li);
+    if (last && last.classList.contains('run')) {
+      last.classList.remove('run');
+      last.querySelector('small').textContent = seconds(stepStarted);
+    }
+    const label = LABELS[kind] ? LABELS[kind] + (/\(.+\)/.test(text) ? ' ' + text.match(/\(.+\)/)[0] : '') + '…' : text;
+    const done = error || kind === 'done';
+    steps.appendChild(h('li', { class: error ? 'err' : done ? '' : 'run' }, h('span', {}, label), h('small', {})));
+    stepStarted = Date.now();
     steps.scrollTop = steps.scrollHeight;
-    setStatus(text);
+    $('aiPillText').textContent = label;
+    setStatus(label);
+    if (done && busy === false) aiState(error ? 'fail' : 'done');
+  }
+
+  // Состояние панели: работает, готово или ошибка. Видно и в свёрнутом виде.
+  function aiState(state) {
+    $('ai').classList.toggle('working', state === 'working');
+    $('aiPill').className = 'ai-pill' + (state ? ' ' + state : '');
+    $('aiTitle').textContent = { working: 'ИИ работает', done: 'Готово', fail: 'Не получилось' }[state] || 'Задача для ИИ';
+  }
+  function tick() {
+    $('aiTimer').textContent = Math.round((Date.now() - started) / 1000) + ' с';
+    const running = $('steps').querySelector('li.run small');
+    if (running) running.textContent = seconds(stepStarted);
+  }
+  function startWork() {
+    busy = true;
+    started = Date.now();
+    $('aiRun').disabled = true;
+    $('aiRun').textContent = 'Работаю…';
+    aiState('working');
+    clearInterval(ticker);
+    ticker = setInterval(tick, 200);
+  }
+  function stopWork(ok) {
+    busy = false;
+    clearInterval(ticker);
+    tick();
+    $('aiRun').disabled = false;
+    $('aiRun').textContent = 'Выполнить';
+    aiState(ok ? 'done' : 'fail');
+    const last = $('steps').querySelector('li.run');
+    if (last) { last.classList.remove('run'); last.querySelector('small').textContent = seconds(stepStarted); }
+  }
+  function minimizeAI() {
+    $('ai').hidden = true;
+    $('aiPill').hidden = false;
+    editor.focus();
+  }
+  function restoreAI() {
+    $('aiPill').hidden = true;
+    openAI();
   }
 
   function selectionInfo() {
@@ -229,11 +312,19 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     if (!view.code) setView({ code: true });
     showProblems(false);
     closeFind();
+    $('aiPill').hidden = true;
     $('ai').hidden = false;
     updateScope();
     $('task').focus();
   }
-  function closeAI() { $('ai').hidden = true; editor.focus(); }
+  // Во время работы панель не закрывается, а сворачивается в плашку.
+  function closeAI() {
+    if (busy) return minimizeAI();
+    $('ai').hidden = true;
+    $('aiPill').hidden = true;
+    if (!$('ai').classList.contains('working')) aiState('');
+    editor.focus();
+  }
 
   async function runAI() {
     const task = $('task').value.trim();
@@ -243,25 +334,26 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
       step('error', 'Добавьте свой бесплатный ключ ИИ (кнопка «Подключить ИИ») или нажмите «Копировать промт»', true);
       return;
     }
-    busy = true;
-    $('aiRun').disabled = true;
     $('steps').textContent = '';
+    startWork();
     const source = editor.getValue();
     const owner = project;
+    let ok = false;
     try {
       const result = await AI.runTask({
         task, source, selection: selectionInfo(), call, ...aiLimits(), rules: Skills.rules(),
-        check: $('checkMode').value, onStep: step,
+        check: $('checkMode').value, onStep: step, lang: lang(), langName: Languages.name(lang()),
       });
       if (owner !== project) throw new Error('Проект был переключён, результат не применён');
-      if (result.question) { step('done', 'ИИ спрашивает: ' + result.question); return; }
-      step('done', result.verified ? 'ГОТОВО — проверка пройдена' : result.needsConfirm ? 'Нужно ваше решение' : 'Замена выполнена без проверки ИИ');
+      if (result.question) { step('done', 'ИИ спрашивает: ' + result.question); ok = true; return; }
+      step('done', result.verified ? 'Готово, проверка пройдена' : result.needsConfirm ? 'Нужно ваше решение: смотрите сравнение' : 'Замена выполнена без проверки ИИ');
+      ok = true;
+      stopWork(true);
       if (await deliver(result, source, 'ИИ: ' + task.slice(0, 40))) $('task').value = '';
     } catch (e) {
       step('error', e.message, true);
     } finally {
-      busy = false;
-      $('aiRun').disabled = false;
+      if (busy) stopWork(ok);
     }
   }
 
@@ -277,27 +369,30 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
       if (answer === 'raw') insertText(text);
       return;
     }
-    busy = true;
+    let ok = true;
     try {
       let draft = made.draft, verified = null, note = '';
       const mode = $('checkMode').value;
-      const risky = Checks.introduced(source, draft).length > 0 || made.loose > 0 || made.full;
+      const risky = Checks.introduced(source, draft, lang()).length > 0 || made.loose > 0 || made.full;
       if (Providers.chain(backendUrl()).length && (mode === 'always' || (mode === 'smart' && risky))) {
-        $('ai').hidden = false;
+        if ($('aiPill').hidden) { $('ai').hidden = false; updateScope(); }
         $('steps').textContent = '';
+        startWork();
         step('apply', made.full ? 'Вставлен файл целиком' : 'Блоков найдено: ' + made.blocks.length);
         try {
           ({ draft, verified, note } = await AI.verify({
             task: 'The user pasted a patch. Make sure nothing is broken.', before: source, draft, blocks: made.blocks,
-            call, ...aiLimits(), rules: Skills.rules(), onStep: step,
+            call, ...aiLimits(), rules: Skills.rules(), onStep: step, lang: lang(), langName: Languages.name(lang()),
           }));
         } catch (e) { verified = false; note = e.message; }
-        step('done', verified ? 'ГОТОВО — проверка пройдена' : note, !verified);
+        ok = !!verified;
+        step('done', verified ? 'Готово, проверка пройдена' : note, !verified);
+        stopWork(ok);
       }
       if (owner !== project) return setStatus('Проект был переключён, вставка не применена');
-      const result = AI.finish(source, draft, verified, note, made.full);
+      const result = AI.finish(source, draft, verified, note, made.full, lang());
       await deliver(result, source, 'Вставка: ' + (made.full ? 'файл' : made.blocks.length + ' бл.'));
-    } finally { busy = false; }
+    } finally { if (busy) stopWork(ok); }
   }
 
   function insertText(text) {
@@ -404,6 +499,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     '["log","info","warn","error"].forEach(k=>{const o=console[k];console[k]=(...a)=>{s(k,a);o.apply(console,a)}});' +
     'addEventListener("error",e=>s("error",[e.message+(e.lineno?" (строка "+e.lineno+")":"")]));' +
     'addEventListener("unhandledrejection",e=>s("error",["Promise: "+(e.reason&&e.reason.message||e.reason)]));' +
+    'addEventListener("DOMContentLoaded",()=>parent.postMessage({mono:1,type:"ready"},"*"));' +
     'for(const n of["localStorage","sessionStorage"]){try{window[n].length}catch(e){const m=new Map();Object.defineProperty(window,n,{value:{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>{m.set(k,String(v))},removeItem:k=>{m.delete(k)},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}})}}})()<\/script>';
 
   // Вставляется без переводов строк, чтобы номера строк в ошибках совпадали с редактором.
@@ -412,18 +508,53 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     return m ? code.slice(0, m.index + m[0].length) + BRIDGE + code.slice(m.index + m[0].length) : BRIDGE + code;
   };
 
-  let logs = 0, runtimeErrors = [];
-  function run() {
+  let logs = 0, runtimeErrors = [], ready = false, retried = false, watchdog, lastRun = 0;
+  // Каждый запуск получает новую рамку: старая страница со своими таймерами исчезает целиком,
+  // а браузер не может показать устаревшую или пустую картинку после скрытия панели.
+  function freshFrame() {
+    const old = $('frame');
+    const frame = h('iframe', { id: 'frame', title: 'Результат', sandbox: old.getAttribute('sandbox') });
+    frame.style.width = old.style.width;
+    old.replaceWith(frame);
+    return frame;
+  }
+
+  function run(isRetry) {
     clearTimeout(runTimer);
+    clearTimeout(watchdog);
+    if (!editor) return;
     $('console').textContent = '';
     logs = 0;
     $('logCount').textContent = '';
     if (runtimeErrors.length) { runtimeErrors = []; paintProblems(); }
-    $('frame').srcdoc = withBridge(editor.getValue());
+    ready = false;
+    lastRun = Date.now();
+    retried = isRetry === true;
+    const id = ++runId;
+    pageFor(editor.getValue()).then((html) => {
+      if (id !== runId) return;
+      freshFrame().srcdoc = withBridge(html);
+      // Если страница не сообщила о загрузке, пробуем ещё раз (например, браузер пропустил отрисовку).
+      watchdog = setTimeout(() => { if (!ready && view.preview && !retried) run(true); }, 2500);
+    });
   }
+  let runId = 0;
+
+  // Страница для предпросмотра на любом языке. TypeScript сначала переводится в JavaScript.
+  async function pageFor(code) {
+    if (lang() !== 'typescript') return Languages.preview(code, lang());
+    try {
+      const worker = await (await monaco.languages.typescript.getTypeScriptWorker())(editor.getModel().uri);
+      const out = await worker.getEmitOutput(editor.getModel().uri.toString());
+      return Languages.preview(code, 'typescript', out.outputFiles.length ? out.outputFiles[0].text : '');
+    } catch (e) { return Languages.preview(code, 'typescript', 'console.error(' + JSON.stringify('Не удалось перевести TypeScript: ' + e.message) + ')'); }
+  }
+  // Запуск после того, как панель получила размеры на экране.
+  const runVisible = () => requestAnimationFrame(() => requestAnimationFrame(() => { if (view.preview && Date.now() - lastRun > 150) run(); }));
 
   on(window, 'message', (e) => {
     if (e.source !== $('frame').contentWindow || !e.data || e.data.mono !== 1) return;
+    if (e.data.type === 'ready') { ready = true; clearTimeout(watchdog); return; }
     if (logs >= 300) return;
     const text = String(e.data.text);
     const line = h('div', { class: String(e.data.type) }, text);
@@ -448,7 +579,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     $('btnCode').setAttribute('aria-pressed', String(view.code));
     $('btnEye').setAttribute('aria-pressed', String(view.preview));
     $('btnFull').setAttribute('aria-pressed', String(!view.code));
-    if (view.preview && !before) run();
+    if (view.preview && !before) runVisible();
     if (!view.code) { $('ai').hidden = true; closeFind(); }
   }
   // Кнопки нажимаются независимо; если отжали последнюю, показываем вторую панель.
@@ -496,7 +627,13 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
   function check() {
     clearTimeout(checkTimer);
     const model = editor.getModel();
-    issues = Checks.run(editor.getValue());
+    issues = Checks.runFor(editor.getValue(), lang());
+    // Для TypeScript ошибки находит встроенный проверяльщик редактора.
+    if (lang() === 'typescript') {
+      issues = issues.concat(monaco.editor.getModelMarkers({ resource: model.uri })
+        .filter((m) => m.owner !== 'mono' && m.severity >= monaco.MarkerSeverity.Warning)
+        .map((m) => ({ level: m.severity === monaco.MarkerSeverity.Error ? 'error' : 'warn', message: 'TS: ' + m.message, line: m.startLineNumber, col: m.startColumn })));
+    }
     monaco.editor.setModelMarkers(model, 'mono', issues.map((i) => {
       const line = Math.min(i.line, model.getLineCount());
       return {
@@ -559,11 +696,14 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     $('list').showModal();
   }
 
-  const fileName = (name) => (name.trim() || 'page').replace(/[\\/:*?"<>|]+/g, '-').replace(/\.html?$/i, '') + '.html';
+  const fileName = (name, language) => {
+    const ext = Languages.ext(language || 'html');
+    return (name.trim() || 'page').replace(/[\\/:*?"<>|]+/g, '-').replace(new RegExp('\\.' + ext + '$', 'i'), '') + '.' + ext;
+  };
 
   function download(p) {
     persist();
-    const a = h('a', { href: URL.createObjectURL(new Blob([p.code], { type: 'text/html' })), download: fileName(p.name) });
+    const a = h('a', { href: URL.createObjectURL(new Blob([p.code], { type: 'text/html' })), download: fileName(p.name, p.lang) });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
@@ -571,7 +711,9 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
   async function importFile(file) {
     if (!file) return;
     if (file.size > 2e6) return setStatus('Файл больше 2 МБ');
-    createProject(Patch.eol(await file.text()), file.name.replace(/\.html?$/i, ''));
+    const language = Languages.fromFile(file.name);
+    if (!language) return setStatus('Этот тип файла не поддерживается: ' + file.name);
+    createProject(Patch.eol(await file.text()), file.name.replace(/\.[^.]+$/, ''), language);
     if ($('gallery').open) $('gallery').close();
   }
 
@@ -588,16 +730,21 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
   function newDialog() {
     $('newName').value = '';
     $('newTemplate').textContent = '';
+    $('newLang').textContent = '';
+    for (const id of Object.keys(Languages.LIST)) $('newLang').append(h('option', { value: id }, Languages.name(id)));
     for (const [id, [title]] of Object.entries(TEMPLATES)) $('newTemplate').append(h('option', { value: id }, title));
+    $('newLang').onchange = () => { $('newTemplateRow').hidden = $('newLang').value !== 'html'; };
+    $('newTemplateRow').hidden = false;
     $('newDlg').showModal();
     $('newName').focus();
   }
 
   function createFromDialog() {
-    const code = TEMPLATES[$('newTemplate').value][1];
+    const language = $('newLang').value || 'html';
+    const code = language === 'html' ? TEMPLATES[$('newTemplate').value][1] : Languages.starter(language);
     $('newDlg').close();
     if ($('gallery').open) $('gallery').close();
-    createProject(code, $('newName').value.trim() || 'Без названия');
+    createProject(code, $('newName').value.trim() || 'Без названия', language);
   }
 
   async function share() {
@@ -624,7 +771,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
   }
 
   async function copyPrompt() {
-    const text = AI.externalPrompt($('task').value.trim(), editor.getValue(), selectionInfo(), Skills.rules());
+    const text = AI.externalPrompt($('task').value.trim(), editor.getValue(), selectionInfo(), Skills.rules(), Languages.name(lang()));
     if (await copy(text)) setStatus('Промт скопирован. Ответ ИИ вставьте в редактор через Ctrl+V');
   }
 
@@ -645,11 +792,12 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
   function themeMenu() {
     const menu = $('themeMenu');
     menu.textContent = '';
-    for (const [id, title] of Object.entries(Themes.UI)) {
+    for (const [id, [title, bg, accent]] of Object.entries(Themes.LOOK)) {
       menu.append(h('button', { role: 'menuitemradio', 'aria-checked': String(settings.theme === id),
-        onclick: () => { settings.theme = id; settings.codeTheme = ''; applySettings(); } }, title));
+        onclick: () => { settings.theme = id; settings.codeTheme = ''; applySettings(); } },
+        h('span', { class: 'swatch', style: 'background:linear-gradient(135deg,' + bg + ' 50%,' + accent + ' 50%)' }), title));
     }
-    menu.append(h('button', { onclick: () => Panels.open('view') }, 'Подсветка кода и вид…'));
+    menu.append(h('hr'), h('button', { onclick: () => Panels.open('view') }, 'Подсветка кода и вид…'));
   }
 
   const actions = {
@@ -669,7 +817,10 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     prompt: copyPrompt,
     settings: () => Panels.open(),
     welcome: () => Welcome.open(),
+    tour: () => { closeMenus(); Tour.start(); },
+    landing: () => window.open(new URL('landing/', document.baseURI).href, '_blank', 'noopener'),
   };
+  const closeMenus = () => { $('menu').hidden = $('themeMenu').hidden = $('langMenu').hidden = true; };
 
   /* ---------- клавиши и кнопки ---------- */
   function hotkey(e) {
@@ -678,7 +829,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
       if (mod && e.key === 'Enter' && !$('diffYes').hidden) { e.preventDefault(); e.stopPropagation(); closeDiff('yes'); }
       return;
     }
-    if (document.querySelector('dialog[open]')) return;
+    if (document.querySelector('dialog[open]') || Tour.active()) return;
     const stop = (fn) => { e.preventDefault(); e.stopPropagation(); fn(); };
     // e.code не зависит от раскладки: работает и на русской клавиатуре.
     if (mod && !e.altKey && !e.shiftKey && e.code === 'KeyF') stop(() => openFind(false));
@@ -690,7 +841,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     else if (mod && (e.code === 'Digit2' || e.code === 'Backslash')) stop(() => toggle('preview'));
     else if (e.key === 'F3' && !$('find').hidden) stop(() => move(e.shiftKey ? -1 : 1));
     else if (e.key === 'Escape') {
-      if (!$('menu').hidden || !$('themeMenu').hidden) stop(() => { $('menu').hidden = $('themeMenu').hidden = true; });
+      if (!$('menu').hidden || !$('themeMenu').hidden || !$('langMenu').hidden) stop(closeMenus);
       else if (!$('find').hidden) stop(() => { closeFind(); editor.focus(); });
       else if (!$('ai').hidden) stop(closeAI);
       else if (!$('problems').hidden) stop(() => showProblems(false));
@@ -711,20 +862,28 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     on($('btnFind'), 'click', () => openFind(false));
     on($('btnProjects'), 'click', actions.projects);
     on($('btnExport'), 'click', () => { persist(); Panels.openExport(); });
-    for (const [button, menu] of [['btnMenu', 'menu'], ['btnTheme', 'themeMenu']]) {
+    for (const [button, menu] of [['btnMenu', 'menu'], ['btnTheme', 'themeMenu'], ['langBtn', 'langMenu']]) {
       on($(button), 'click', (e) => {
         e.stopPropagation();
         const show = $(menu).hidden;
-        $('menu').hidden = $('themeMenu').hidden = true;
+        closeMenus();
         if (menu === 'themeMenu') themeMenu();
+        if (menu === 'langMenu') langMenu();
         $(menu).hidden = !show;
+        // Меню языка открывается над кнопкой в подвале.
+        if (menu === 'langMenu' && show) {
+          const r = $(button).getBoundingClientRect();
+          Object.assign($(menu).style, { left: r.left + 'px', right: 'auto', top: 'auto', bottom: (innerHeight - r.top + 6) + 'px' });
+        }
       });
     }
-    on(document, 'click', () => { $('menu').hidden = $('themeMenu').hidden = true; });
+    on(document, 'click', closeMenus);
     on($('menu'), 'click', (e) => { const act = e.target.dataset.act; if (act) actions[act](); });
 
     on($('aiRun'), 'click', runAI);
     on($('aiClose'), 'click', closeAI);
+    on($('aiMin'), 'click', minimizeAI);
+    on($('aiPill'), 'click', restoreAI);
     on($('aiCopy'), 'click', copyPrompt);
     on($('aiProvider'), 'click', () => Panels.open('ai'));
     on($('aiSkills'), 'click', () => {
@@ -826,7 +985,17 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     };
     on(window, 'pagehide', rescue);
     on(window, 'beforeunload', rescue);
-    on(document, 'visibilitychange', () => { if (document.visibilityState === 'hidden') rescue(); });
+    on(document, 'visibilitychange', () => {
+      if (document.visibilityState === 'hidden') rescue();
+      else if (view.preview && !ready) runVisible();
+    });
+    // Панель могла получить нулевой размер (поворот телефона, перестройка раскладки): перезапускаем при появлении.
+    let hiddenStage = true;
+    new ResizeObserver(([entry]) => {
+      const empty = entry.contentRect.width < 2 || entry.contentRect.height < 2;
+      if (hiddenStage && !empty && view.preview && editor && Date.now() - lastRun > 150) run();
+      hiddenStage = empty;
+    }).observe($('stage'));
     on(matchMedia('(prefers-color-scheme: dark)'), 'change', () => Themes.apply(settings, monaco));
   }
 
@@ -836,6 +1005,15 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     const durable = await Store.open();
     Store.onError(setStatus);
     Themes.define(monaco);
+    const ts = monaco.languages.typescript;
+    ts.typescriptDefaults.setCompilerOptions({ target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext, allowNonTsExtensions: true });
+    // Ошибки TypeScript приходят от редактора с задержкой: обновляем список, когда они меняются.
+    let tsSeen = '';
+    monaco.editor.onDidChangeMarkers(() => {
+      if (lang() !== 'typescript') return;
+      const now = JSON.stringify(monaco.editor.getModelMarkers({ resource: editor.getModel().uri }).filter((m) => m.owner !== 'mono').map((m) => [m.startLineNumber, m.message]));
+      if (now !== tsSeen) { tsSeen = now; check(); }
+    });
     $('editor').textContent = '';
     editor = monaco.editor.create($('editor'), {
       value: '', language: 'html', automaticLayout: true, scrollBeyondLastLine: false, padding: { top: 10 },
@@ -854,7 +1032,8 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
         if (p === project) { $('name').value = name; persist(); } else { p.name = name; p.updated = Date.now(); Store.save(p); }
       },
       download,
-      preview: withBridge,
+      preview: (p) => withBridge(Languages.preview(p.code, p.lang || 'html')),
+      still: (p) => Languages.preview(p.code, p.lang || 'html'),
       remove: (p) => {
         Store.remove(p.id);
         if (p !== project) return;
@@ -892,8 +1071,22 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
       if (!$('ai').hidden) updateScope();
     });
 
+    Tour.init({
+      prepare: (what) => {
+        if (what === 'preview') setView({ code: true, preview: true });
+        if (what === 'ai') openAI();
+        if (what === 'code') setView({ code: true });
+      },
+      closeAI: () => { if (!busy) closeAI(); },
+    });
     const current = Store.get(local.get('current', ''));
-    openProject(current || Store.all()[0] || Store.create(TEMPLATES.starter[1], 'Без названия'));
+    // Первый запуск: открываем страницу-презентацию MonoPen с предпросмотром.
+    const firstRun = !current && !Store.all().length;
+    if (firstRun) {
+      createProject(await welcomePage(), 'Добро пожаловать в MonoPen');
+      view.preview = true;
+      view.code = true;
+    } else openProject(current || Store.all()[0] || Store.create(TEMPLATES.starter[1], 'Без названия'));
     const preview = view.preview;
     view.preview = false;
     setView({ preview });
@@ -903,8 +1096,17 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
 
     const shared = new URLSearchParams(location.search).get('p');
     if (shared) loadShared(shared);
-    window.mono = { editor, pastePatch, setView, view }; // для отладки в консоли
-    Welcome.start();
+    window.mono = { editor, pastePatch, setView, view, changeLanguage }; // для отладки в консоли
+    // После приветствия новичку показываем обучение (если он его ещё не проходил и не пропустил).
+    Welcome.start(() => { if (!Tour.done()) Tour.start(); });
+  }
+
+  async function welcomePage() {
+    try {
+      const res = await fetch(new URL('landing/index.html', document.baseURI));
+      if (res.ok) return Patch.eol(await res.text());
+    } catch (e) { /* без сети и без кэша: стартовый шаблон */ }
+    return TEMPLATES.starter[1];
   }
 
   Themes.apply(settings);

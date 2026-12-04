@@ -16,6 +16,9 @@ const info = (() => { try { return require('./app-info.json'); } catch (e) { ret
 const manual = process.platform === 'darwin' || (process.platform === 'linux' && !process.env.APPIMAGE);
 let win = null;
 
+// Папка данных осталась прежней после переименования в MonoPen: проекты не теряются.
+app.setPath('userData', path.join(app.getPath('appData'), 'mono'));
+
 protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 
 async function serve(request) {
@@ -39,7 +42,7 @@ function openOutside(url) {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1320, height: 860, minWidth: 380, minHeight: 480, backgroundColor: '#1c1c1b', title: 'mono', autoHideMenuBar: true,
+    width: 1320, height: 860, minWidth: 380, minHeight: 480, backgroundColor: '#ffffff', title: 'MonoPen', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   win.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });

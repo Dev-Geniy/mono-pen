@@ -20,12 +20,24 @@
     const s = host.settings;
     const set = (key) => (value) => { s[key] = value; host.applySettings(); };
     const num = (key) => (value) => { s[key] = Number(value); host.applySettings(); };
-    const code = { '': 'Подбирать под тему' };
-    for (const [id, t] of Object.entries(Themes.CODE)) code[id] = t[0];
+    const pick = (key, id) => () => { s[key] = id; if (key === 'theme') s.codeTheme = ''; host.applySettings(); render(); };
+    const uiCards = Object.entries(Themes.LOOK).map(([id, [title, bg, accent]]) => h('button', {
+      class: 'theme-card', 'aria-pressed': String(s.theme === id), 'data-theme-id': id, onclick: pick('theme', id),
+    }, h('i', {}, h('b', { style: 'background:' + bg }), h('b', { style: 'background:' + accent })), title));
+    const active = Themes.resolve(s).code;
+    const codeCards = Object.entries(Themes.CODE).map(([id, t]) => {
+      const colors = t.length > 2 ? [t[2], t[5], t[6], t[8], t[7]] : t[1] === 'vs' ? ['ffffff', '0000ff', 'a31515', '800000', '098658'] : ['1e1e1e', '569cd6', 'ce9178', '4ec9b0', 'b5cea8'];
+      return h('button', { class: 'theme-card', 'aria-pressed': String(active === id), 'data-code-id': id, onclick: pick('codeTheme', id) },
+        h('i', {}, colors.map((c, n) => h('b', { style: 'background:#' + c + (n ? ';flex:.4' : '') }))), t[0] + (t[11] ? ' ✦' : ''));
+    });
     return [
+      h('h3', {}, 'Тема интерфейса'),
+      h('div', { class: 'theme-grid' }, uiCards),
+      h('div', { class: 'row' }, h('h3', {}, 'Подсветка кода'), h('span', { class: 'grow' }),
+        s.codeTheme ? h('button', { class: 'chip', onclick: pick('codeTheme', '') }, 'Подбирать под тему') : h('span', { class: 'muted small' }, 'подобрана под тему')),
+      h('div', { class: 'theme-grid' }, codeCards),
+      check('Неоновое свечение для тем со значком ✦', s.glow !== false, (on) => { s.glow = on; host.applySettings(); }),
       h('div', { class: 'grid2' },
-        select('Тема интерфейса', Themes.UI, s.theme, set('theme')),
-        select('Подсветка кода', code, s.codeTheme, set('codeTheme')),
         select('Предпросмотр рядом с кодом', { right: 'Справа', left: 'Слева', bottom: 'Снизу' }, s.layout, set('layout')),
         select('Шрифт кода', Themes.FONTS, s.fontFamily, set('fontFamily')),
         select('Размер шрифта', { 12: '12', 13: '13', 13.5: '13.5', 15: '15', 17: '17', 20: '20' }, s.fontSize, num('fontSize')),
@@ -214,7 +226,10 @@
 
   function about() {
     return [
-      h('p', {}, 'mono, версия ' + self.MONO_VERSION),
+      h('h3', {}, 'MonoPen ' + self.MONO_VERSION),
+      h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => { $('settings').close(); Tour.start(); } }, 'Как это работает?'),
+        h('a', { class: 'chip', href: new URL('landing/', document.baseURI).href, target: '_blank', rel: 'noopener' }, 'Страница MonoPen ↗')),
+      h('p', { class: 'muted small' }, 'Что нового:'),
       h('ul', {}, self.MONO_NOTES.map((n) => h('li', {}, n))),
       h('div', { class: 'row' },
         h('button', { class: 'chip', onclick: () => { $('settings').close(); Welcome.open(); } }, 'Поддержать проект'),

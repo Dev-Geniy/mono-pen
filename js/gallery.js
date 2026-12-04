@@ -15,10 +15,10 @@
     const show = (scripts) => {
       live = scripts;
       frame.setAttribute('sandbox', scripts ? 'allow-scripts' : '');
-      frame.srcdoc = scripts ? host.preview(project.code) : project.code;
+      frame.srcdoc = scripts ? host.preview(project) : host.still(project);
     };
     box.show = () => { if (!frame.srcdoc) show(false); };
-    box.hover = (on) => { if (on !== live && /<script/i.test(project.code)) show(on); };
+    box.hover = (on) => { if (on !== live && /<script/i.test(host.still(project))) show(on); };
     return box;
   }
 
@@ -39,14 +39,19 @@
     return h('article', { class: 'card' + (project.id === host.currentId() ? ' current' : '') },
       wrap,
       h('div', { class: 'meta' },
+        h('span', { class: 'lang-tag' }, Languages.name(project.lang || 'html')),
         h('div', { class: 'title', title: project.name }, project.name),
         h('small', {}, new Date(project.updated).toLocaleDateString('ru-RU') + ' · ' + (new Blob([project.code]).size / 1024).toFixed(1) + ' КБ'),
       ),
       h('div', { class: 'acts' },
         act('Открыть', 'Открыть', open),
         act('✎', 'Переименовать', () => UI.ask('Новое название', project.name).then((name) => { if (name) { host.rename(project, name); render(); } })),
-        act('⧉', 'Сделать копию', () => { Store.create(project.code, project.name + ' (копия)'); render(); }),
-        act('↓', 'Скачать .html', () => host.download(project)),
+        act('⧉', 'Сделать копию', () => {
+          const copy = Store.create(project.code, project.name + ' (копия)');
+          if (project.lang) { copy.lang = project.lang; Store.save(copy); }
+          render();
+        }),
+        act('↓', 'Скачать файл', () => host.download(project)),
         act('✕', 'Удалить', async () => {
           if (!await UI.confirm('Удалить «' + project.name + '»? Вернуть будет нельзя.', 'Удалить')) return;
           host.remove(project);

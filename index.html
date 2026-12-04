@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <meta name="description" content="mono: редактор одного HTML-файла с ИИ-помощником, предпросмотром и галереей проектов">
-  <meta name="theme-color" content="#1c1c1b">
-  <title>mono — один файл, один редактор</title>
+  <meta name="description" content="MonoPen: бесплатный редактор кода с ИИ-помощником, живым предпросмотром и галереей проектов">
+  <meta name="theme-color" content="#ffffff">
+  <title>MonoPen — редактор кода с ИИ</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/style.css">
@@ -17,7 +17,7 @@
       <button id="btnProjects" title="Мои проекты (Ctrl+P)" aria-label="Мои проекты">
         <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/></svg>
       </button>
-      <span class="logo">mono</span>
+      <span class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="var(--accent)"/><path d="M11 10 6 16l5 6M21 10l5 6-5 6" stroke="var(--accent-text)" stroke-width="2.600" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="m18 8-4 16" stroke="var(--accent-text)" stroke-width="2.600" stroke-linecap="round" opacity=".7"/></svg><span>Mono<em>Pen</em></span></span>
       <input id="name" spellcheck="false" aria-label="Название проекта">
     </div>
 
@@ -32,7 +32,7 @@
 
     <div class="side right">
       <button id="btnUpdate" class="primary" hidden></button>
-      <button id="btnAI" class="text" title="Задача для ИИ (Ctrl+K)">ИИ <kbd>Ctrl K</kbd></button>
+      <button id="btnAI" class="text" title="Задача для ИИ (Ctrl+K)"><svg class="spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.500 15.500 18 18M18 6l-2.500 2.500M8.500 15.500 6 18"/></svg><span class="label">ИИ</span> <kbd>Ctrl K</kbd></button>
       <button id="btnFind" title="Найти и заменить блок (Ctrl+F)" aria-label="Поиск">
         <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.500-4.500"/></svg>
       </button>
@@ -52,17 +52,21 @@
     <button data-act="new">Новый проект</button>
     <button data-act="projects">Мои проекты</button>
     <button data-act="save">Сохранить проект</button>
-    <button data-act="import">Открыть .html</button>
-    <button data-act="download">Скачать .html</button>
+    <button data-act="import">Открыть файл</button>
+    <button data-act="download">Скачать файл</button>
     <button data-act="history">История изменений</button>
     <button data-act="check">Проверить код</button>
     <button data-act="format">Форматировать код</button>
     <button data-act="prompt">Скопировать промт для другого ИИ</button>
+    <hr>
     <button data-act="settings">Настройки</button>
+    <button data-act="tour">Как это работает?</button>
+    <button data-act="landing">О MonoPen</button>
     <button data-act="welcome">Поддержать проект</button>
   </nav>
 
   <nav id="themeMenu" class="popup" hidden></nav>
+  <nav id="langMenu" class="popup" hidden></nav>
 
   <main>
     <section id="codePane">
@@ -115,8 +119,18 @@
     <ul id="problemList"></ul>
   </section>
 
-  <div id="ai" class="float" hidden>
-    <textarea id="task" rows="2" placeholder="Что сделать с кодом?"></textarea>
+  <div id="ai" class="float" hidden role="dialog" aria-label="Задача для ИИ">
+    <div class="ai-head">
+      <span class="ai-dot"></span>
+      <b id="aiTitle">Задача для ИИ</b>
+      <span id="aiTimer"></span>
+      <span class="grow"></span>
+      <button id="aiMin" title="Свернуть (работа продолжится)" aria-label="Свернуть"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+      <button id="aiClose" title="Закрыть (Esc)" aria-label="Закрыть"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></svg></button>
+    </div>
+    <div class="ai-progress"><i></i></div>
+    <div class="ai-body">
+    <textarea id="task" rows="2" placeholder="Что сделать с кодом? Например: добавь тёмную тему и кнопку переключения"></textarea>
     <ol id="steps"></ol>
     <div id="skillBox" class="row" hidden></div>
     <div class="row">
@@ -133,11 +147,13 @@
       <span class="grow"></span>
       <button id="aiCopy" class="chip" title="Для любого внешнего ИИ: вставьте ответ в редактор через Ctrl+V">Копировать промт</button>
       <button id="aiRun" class="primary">Выполнить</button>
-      <button id="aiClose" title="Esc">✕</button>
+    </div>
     </div>
   </div>
+  <button id="aiPill" class="ai-pill" hidden><span class="spinner"></span><span id="aiPillText">ИИ</span></button>
 
   <footer>
+    <button id="langBtn" title="Язык файла">HTML</button>
     <span id="pos"></span>
     <span id="size"></span>
     <button id="issues"></button>
@@ -164,7 +180,8 @@
   <dialog id="newDlg">
     <div class="head"><b>Новый проект</b></div>
     <label>Название<input id="newName" placeholder="Мой лендинг"></label>
-    <label>Шаблон<select id="newTemplate"></select></label>
+    <label>Язык<select id="newLang"></select></label>
+    <label id="newTemplateRow">Шаблон<select id="newTemplate"></select></label>
     <div class="row"><span class="grow"></span><button class="chip" data-close>Отмена</button><button id="newCreate" class="primary">Создать</button></div>
   </dialog>
 
@@ -210,7 +227,7 @@
     </form>
   </dialog>
 
-  <input id="file" type="file" accept=".html,.htm,text/html" hidden>
+  <input id="file" type="file" hidden>
 
   <!-- Библиотеки подключаются до загрузчика Monaco, иначе он перехватит их как AMD-модули. -->
   <script src="vendor/acorn.js"></script>
@@ -220,6 +237,7 @@
   <script src="js/config.js"></script>
   <script src="js/dom.js"></script>
   <script src="js/patch.js"></script>
+  <script src="js/languages.js"></script>
   <script src="js/checks.js"></script>
   <script src="js/ai.js"></script>
   <script src="js/store.js"></script>
@@ -230,6 +248,7 @@
   <script src="js/gallery.js"></script>
   <script src="js/welcome.js"></script>
   <script src="js/panels.js"></script>
+  <script src="js/tour.js"></script>
   <script src="vendor/monaco/vs/loader.js"></script>
   <script src="js/app.js"></script>
 </body>

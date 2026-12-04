@@ -4,7 +4,7 @@ const [owner, name] = repo.split('/');
 
 module.exports = {
   appId: 'io.github.devgeniy.mono',
-  productName: 'mono',
+  productName: 'MonoPen',
   extraMetadata: { version },
   directories: { output: 'dist' },
   files: ['main.js', 'preload.js', 'app-info.json', 'app/**/*'],
@@ -16,7 +16,8 @@ module.exports = {
     perMachine: false,
     allowToChangeInstallationDirectory: true,
     createDesktopShortcut: true,
-    artifactName: 'mono-setup-${version}.${ext}',
+    artifactName: 'MonoPen-setup-${version}.${ext}',
+    shortcutName: 'MonoPen',
   },
-  linux: { target: 'AppImage', category: 'Development', artifactName: 'mono-${version}.${ext}' },
+  linux: { target: 'AppImage', category: 'Development', artifactName: 'MonoPen-${version}.${ext}' },
 };

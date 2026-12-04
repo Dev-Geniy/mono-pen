@@ -45,7 +45,7 @@
 
   async function upload({ repo, path, branch, message, code }) {
     const url = fileUrl(repo, path);
-    const body = { message: message || 'Обновление из mono', content: toBase64(code) };
+    const body = { message: message || 'Обновление из MonoPen', content: toBase64(code) };
     if (branch) body.branch = branch;
     body.sha = await sha(url, branch);
     const data = await github(url, { method: 'PUT', body: JSON.stringify(body) });

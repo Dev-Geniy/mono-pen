@@ -1,13 +1,13 @@
 {
-  "name": "mono — редактор HTML",
-  "short_name": "mono",
-  "description": "Редактор одного HTML-файла с ИИ-помощником, предпросмотром и галереей проектов",
+  "name": "MonoPen — редактор кода с ИИ",
+  "short_name": "MonoPen",
+  "description": "Бесплатный редактор кода с ИИ-помощником, живым предпросмотром и галереей проектов",
   "lang": "ru",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#1c1c1b",
-  "theme_color": "#1c1c1b",
+  "background_color": "#4b3df5",
+  "theme_color": "#4b3df5",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

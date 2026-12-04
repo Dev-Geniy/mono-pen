@@ -251,11 +251,44 @@
     return issues.sort((a, b) => a.line - b.line || a.col - b.col);
   }
 
+  /* Проверка файла на любом языке: HTML, SVG, CSS, JavaScript, JSON. Для остальных пусто. */
+  function runFor(code, lang) {
+    if (!lang || lang === 'html') return run(code);
+    const src = String(code).replace(/\r\n?/g, '\n');
+    const at = locator(src);
+    const issues = [];
+    const add = (level, message, offset, line, col) => {
+      if (offset !== null && offset !== undefined) ({ line, col } = at(offset));
+      issues.push({ level, message, line: line || 1, col: col || 1 });
+    };
+    if (lang === 'css') checkCss(src, 0, 'stylesheet', at, add);
+    else if (lang === 'javascript') {
+      const module = /^\s*(import|export)\s/m.test(src);
+      checkJs(src, 0, { sourceType: module ? 'module' : 'script' }, at, add);
+    } else if (lang === 'json') {
+      try { JSON.parse(src); } catch (e) {
+        const pos = e.message.match(/position (\d+)/);
+        const lc = e.message.match(/line (\d+) column (\d+)/);
+        if (lc) add('error', 'JSON: ' + e.message.replace(/ in JSON at .*$/, ''), null, +lc[1], +lc[2]);
+        else add('error', 'JSON: ' + e.message.replace(/ in JSON at .*$/, ''), pos ? +pos[1] : 0);
+      }
+    } else if ((lang === 'svg' || lang === 'xml') && typeof DOMParser !== 'undefined') {
+      const doc = new DOMParser().parseFromString(src, 'application/xml');
+      const err = doc.querySelector('parsererror');
+      if (err) {
+        const text = err.textContent;
+        const lc = text.match(/line (\d+) at column (\d+)/) || text.match(/(\d+):(\d+)/);
+        add('error', 'XML: ' + (text.split('\n').find((l) => /error/i.test(l)) || 'документ не разобран').trim().slice(0, 200), null, lc ? +lc[1] : 1, lc ? +lc[2] : 1);
+      }
+    }
+    return issues.sort((a, b) => a.line - b.line || a.col - b.col);
+  }
+
   // Ошибки, которых не было до изменения.
-  function introduced(before, after) {
+  function introduced(before, after, lang) {
     const count = new Map();
-    for (const i of run(before)) if (i.level === 'error') count.set(i.message, (count.get(i.message) || 0) + 1);
-    return run(after).filter((i) => {
+    for (const i of runFor(before, lang)) if (i.level === 'error') count.set(i.message, (count.get(i.message) || 0) + 1);
+    return runFor(after, lang).filter((i) => {
       if (i.level !== 'error') return false;
       const n = count.get(i.message) || 0;
       if (n) { count.set(i.message, n - 1); return false; }
@@ -263,7 +296,7 @@
     });
   }
 
-  const api = { run, introduced };
+  const api = { run, runFor, introduced };
   if (isNode) module.exports = api;
   else root.Checks = api;
 })(typeof self !== 'undefined' ? self : this);

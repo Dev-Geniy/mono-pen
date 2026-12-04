@@ -62,9 +62,19 @@
     const body = $('welcomeBody');
     body.textContent = '';
     body.append(...[
-      h('h2', {}, 'Добро пожаловать в mono'),
-      h('p', {}, 'Редактор одного HTML-файла с ИИ-помощником. Платформа бесплатная, и мы будем благодарны за поддержку донатом.'),
+      h('div', { class: 'hero' },
+        document.querySelector('header .logo').cloneNode(true),
+        h('h2', {}, 'Пишите код, а рутину отдайте ИИ'),
+        h('p', {}, 'Редактор с живым предпросмотром, проверкой ошибок и ИИ, который вносит точные правки. Бесплатно, без регистрации, работает даже без интернета.'),
+      ),
       updateBlock(),
+      h('ul', { class: 'perks' },
+        h('li', {}, h('b', {}, 'Код и результат рядом'), 'Видно каждое изменение сразу'),
+        h('li', {}, h('b', {}, 'ИИ на ваших ключах'), 'Groq, Gemini, OpenRouter и другие бесплатно'),
+        h('li', {}, h('b', {}, '20 языков'), 'От HTML и CSS до Python и Rust'),
+        h('li', {}, h('b', {}, 'Программа для ПК'), 'Windows, Linux и веб-приложение'),
+      ),
+      h('p', { class: 'small muted' }, 'MonoPen бесплатный. Если он вам помогает, поддержите развитие донатом:'),
       donate(),
       installBlock(),
       h('p', { class: 'muted small' }, 'Версия ' + self.MONO_VERSION),
@@ -153,9 +163,10 @@
 
   window.Welcome = {
     open,
-    start() {
+    start(afterClose) {
       $('btnUpdate').addEventListener('click', open);
       $('welcomeClose').addEventListener('click', () => $('welcome').close());
+      if (afterClose) $('welcome').addEventListener('close', afterClose, { once: true });
       open();
       if (desktop) native(); else web();
       local.set('lastVersion', self.MONO_VERSION);

@@ -1,8 +1,8 @@
 {
   "name": "mono-editor",
-  "productName": "mono",
+  "productName": "MonoPen",
   "version": "2.0.0",
-  "description": "Редактор одного HTML-файла с ИИ-помощником",
+  "description": "Бесплатный редактор кода с ИИ-помощником",
   "author": "Dev-Geniy",
   "private": true,
   "main": "main.js",

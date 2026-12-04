@@ -43,7 +43,7 @@ jobs:
           fi
           if [ "$draft" = "none" ]; then
             node -p "require('./desktop/version.js').notes.map((n) => '- ' + n).join('\n')" > notes.md
-            gh release create "$tag" --draft --title "mono $version" --notes-file notes.md --target "$GITHUB_SHA"
+            gh release create "$tag" --draft --title "MonoPen $version" --notes-file notes.md --target "$GITHUB_SHA"
           fi
           echo "build=true" >> "$GITHUB_OUTPUT"
 

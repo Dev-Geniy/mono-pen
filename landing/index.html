@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MonoPen — бесплатный редактор кода с ИИ</title>
+  <meta name="description" content="MonoPen: код и живой результат рядом, ИИ вносит точные правки, проверка ошибок без ИИ, 20 языков. Бесплатно, в браузере и на компьютере.">
+  <meta property="og:title" content="MonoPen — бесплатный редактор кода с ИИ">
+  <meta property="og:description" content="Пишите код, а рутину отдайте ИИ. Бесплатно, без регистрации, работает даже без интернета.">
+  <meta name="theme-color" content="#4b3df5">
+  <style>
+    :root {
+      --ink: #4b3df5;
+      --ink-deep: #2a1fb8;
+      --signal: #ff3d9a;
+      --paper: #ffffff;
+      --mist: #f1f1f6;
+      --graphite: #16151f;
+      --slate: #5c5b6c;
+      --line: #d9d8e3;
+      --code-bg: #16142a;
+      --mono: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--graphite);
+      background: var(--paper);
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--ink); }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
+    h1, h2, h3 { margin: 0; letter-spacing: -0.035em; line-height: 1.05; }
+    h2 { font-size: clamp(30px, 4.4vw, 48px); font-weight: 800; }
+    h3 { font-size: 20px; letter-spacing: -0.02em; line-height: 1.2; }
+    p { margin: 0; }
+    .lead { font-size: 19px; color: var(--slate); max-width: 56ch; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 10px;
+      padding: 15px 24px; border-radius: 12px;
+      font-weight: 700; font-size: 16px; text-decoration: none;
+      transition: transform .15s, box-shadow .15s;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn.main { background: var(--ink); color: #fff; box-shadow: 0 10px 30px rgba(75, 61, 245, .35); }
+    .btn.main:hover { box-shadow: 0 14px 36px rgba(75, 61, 245, .45); }
+    .btn.ghost { color: var(--graphite); border: 1.5px solid var(--line); }
+    .btn.ghost:hover { border-color: var(--graphite); }
+    :focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+
+    /* шапка */
+    .top { display: flex; align-items: center; gap: 24px; padding: 20px 0; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 20px; letter-spacing: -0.03em; color: var(--graphite); text-decoration: none; }
+    .brand svg { width: 34px; height: 34px; }
+    .brand .name span { color: var(--ink); }
+    .top nav { display: flex; gap: 22px; margin-left: auto; font-size: 15px; }
+    .top nav a { color: var(--slate); text-decoration: none; }
+    .top nav a:hover { color: var(--graphite); }
+
+    /* первый экран: живая демонстрация правки */
+    .hero { display: grid; grid-template-columns: 1.05fr 1fr; gap: 56px; align-items: center; padding: 56px 0 96px; }
+    .hero h1 { font-size: clamp(44px, 6.6vw, 82px); font-weight: 850; letter-spacing: -0.05em; }
+    .hero .lead { margin: 24px 0 34px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+    .free { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 26px; font-size: 15px; color: var(--slate); padding: 0; list-style: none; }
+    .free li::before { content: "✓ "; color: var(--ink); font-weight: 800; }
+
+    .demo { position: relative; }
+    .window {
+      background: var(--code-bg); color: #e7e4ff; border-radius: 18px; overflow: hidden;
+      box-shadow: 0 30px 80px rgba(22, 20, 42, .35), 0 0 0 1px rgba(255, 255, 255, .06) inset;
+    }
+    .window .bar { display: flex; align-items: center; gap: 7px; padding: 12px 14px; background: rgba(255, 255, 255, .04); font: 12px var(--mono); color: #8f8aae; }
+    .window .bar i { width: 11px; height: 11px; border-radius: 50%; background: #3a3658; }
+    .window .bar b { margin-left: 10px; font-weight: 500; }
+    .split { display: grid; grid-template-columns: 1.25fr 1fr; min-height: 300px; }
+    .code { margin: 0; padding: 18px 16px; font: 13.5px/1.75 var(--mono); white-space: pre; overflow: hidden; }
+    .code .t { color: #ff79c6; } .code .a { color: #7ee8c4; } .code .s { color: #ffd479; } .code .c { color: #6f6a92; }
+    .code .line { display: block; transition: background .4s; border-radius: 4px; }
+    .code .line.hot { background: rgba(75, 61, 245, .45); }
+    .result { background: #fff; color: var(--graphite); display: grid; place-items: center; padding: 20px; transition: background .5s; }
+    .result .card { text-align: center; }
+    .result .card strong { display: block; font-size: 22px; letter-spacing: -0.02em; margin-bottom: 12px; }
+    .result button { font: 700 15px system-ui, sans-serif; border: 0; border-radius: 10px; padding: 11px 20px; color: #fff; background: #8a8899; transition: background .5s, transform .5s, box-shadow .5s; }
+    .result.done button { background: var(--ink); transform: scale(1.06); box-shadow: 0 10px 24px rgba(75, 61, 245, .4); }
+    .patch {
+      position: absolute; left: -28px; bottom: -34px; width: min(310px, 80%);
+      background: #fff; color: var(--graphite); border-radius: 14px; padding: 14px 16px;
+      box-shadow: 0 20px 50px rgba(22, 20, 42, .25); font: 12.5px/1.6 var(--mono);
+      opacity: 0; transform: translateY(14px); transition: opacity .4s, transform .4s;
+    }
+    .patch.show { opacity: 1; transform: none; }
+    .patch em { font-style: normal; color: var(--ink); font-weight: 700; }
+    .patch small { display: block; font: 600 12px system-ui, sans-serif; color: var(--slate); margin-bottom: 6px; }
+    .status { position: absolute; right: 14px; top: -16px; background: var(--signal); color: #fff; font: 700 13px system-ui, sans-serif; padding: 7px 13px; border-radius: 999px; box-shadow: 0 10px 24px rgba(255, 61, 154, .35); }
+
+    /* блоки */
+    section { padding: 96px 0; }
+    .head { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: end; margin-bottom: 52px; }
+    .head p { color: var(--slate); font-size: 18px; }
+    .mist { background: var(--mist); }
+
+    .features { display: grid; grid-template-columns: repeat(6, 1fr); gap: 18px; }
+    .feature { background: var(--paper); border: 1px solid var(--line); border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 12px; }
+    .feature p { color: var(--slate); font-size: 16px; }
+    .feature.big { grid-column: span 3; }
+    .feature.mid { grid-column: span 2; }
+    .feature.ink { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .feature.ink p { color: rgba(255, 255, 255, .82); }
+    .feature .art { margin-top: auto; padding-top: 14px; font: 13px/1.6 var(--mono); }
+    .kbd { display: inline-block; font: 600 13px var(--mono); border: 1.5px solid currentColor; border-radius: 7px; padding: 2px 8px; margin-right: 6px; }
+    .themes { display: flex; gap: 6px; }
+    .themes i { flex: 1; height: 38px; border-radius: 8px; }
+    .errors { display: flex; flex-direction: column; gap: 6px; }
+    .errors span { display: flex; gap: 10px; background: var(--mist); border-radius: 8px; padding: 6px 10px; }
+    .errors b { color: #c4262e; }
+
+    .steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; counter-reset: s; }
+    .steps li { counter-increment: s; padding: 0 26px 0 0; position: relative; }
+    .steps li::before { content: counter(s); display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 800; margin-bottom: 18px; }
+    .steps li:not(:last-child)::after { content: ""; position: absolute; top: 22px; left: 52px; right: 8px; height: 2px; background: var(--line); }
+    .steps p { color: var(--slate); font-size: 16px; margin-top: 8px; }
+
+    .langs { display: flex; flex-wrap: wrap; gap: 10px; }
+    .langs span { font: 600 15px var(--mono); padding: 10px 16px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--paper); }
+    .langs span.web { border-color: var(--ink); color: var(--ink); }
+    .note { margin-top: 18px; color: var(--slate); font-size: 15px; }
+
+    .get { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .get a { display: flex; flex-direction: column; gap: 10px; padding: 28px; border-radius: 20px; border: 1.5px solid var(--line); text-decoration: none; color: var(--graphite); transition: border-color .15s, transform .15s; }
+    .get a:hover { border-color: var(--ink); transform: translateY(-2px); }
+    .get a p { color: var(--slate); font-size: 15px; }
+    .get a span { margin-top: auto; padding-top: 10px; font-weight: 700; color: var(--ink); }
+    .get a.web { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .get a.web p { color: rgba(255, 255, 255, .82); }
+    .get a.web span { color: #fff; }
+
+    .gift { display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; align-items: center; }
+    .wallet { background: var(--paper); border: 1.5px solid var(--line); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 10px; }
+    .wallet code { font: 14px var(--mono); overflow-wrap: anywhere; background: var(--mist); padding: 10px 12px; border-radius: 10px; }
+    .wallet button { align-self: flex-start; font: 700 15px system-ui, sans-serif; border: 0; border-radius: 10px; padding: 10px 16px; background: var(--graphite); color: #fff; cursor: pointer; }
+
+    details { border-top: 1px solid var(--line); padding: 18px 0; }
+    details:last-of-type { border-bottom: 1px solid var(--line); }
+    summary { cursor: pointer; font-weight: 700; font-size: 18px; list-style: none; display: flex; justify-content: space-between; gap: 20px; }
+    summary::after { content: "+"; color: var(--ink); font-size: 24px; line-height: 1; }
+    details[open] summary::after { content: "−"; }
+    details p { color: var(--slate); margin-top: 10px; max-width: 70ch; }
+    .faq { max-width: 820px; }
+
+    .final { text-align: center; padding: 110px 0; }
+    .final h2 { font-size: clamp(36px, 5.5vw, 64px); max-width: 16ch; margin: 0 auto 30px; }
+    footer { padding: 30px 0 40px; color: var(--slate); font-size: 14px; border-top: 1px solid var(--line); }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 20px; justify-content: space-between; }
+
+    @media (max-width: 900px) {
+      .hero, .head, .gift { grid-template-columns: 1fr; gap: 40px; }
+      .hero { padding-top: 24px; }
+      .features { grid-template-columns: 1fr; }
+      .feature.big, .feature.mid { grid-column: auto; }
+      .steps { grid-template-columns: 1fr 1fr; gap: 34px 0; }
+      .steps li::after { display: none; }
+      .get { grid-template-columns: 1fr; }
+      .top nav { display: none; }
+      .patch { left: 10px; }
+      section { padding: 70px 0; }
+    }
+    @media (max-width: 520px) {
+      .split { grid-template-columns: 1fr; }
+      .result { min-height: 150px; }
+      .steps { grid-template-columns: 1fr; }
+      .top .btn { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="brand" href="https://dev-geniy.github.io/mono-pen/landing/">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#4b3df5"/><path d="M11 10 6 16l5 6M21 10l5 6-5 6" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="m18 8-4 16" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".7"/></svg>
+        <span class="name">Mono<span>Pen</span></span>
+      </a>
+      <nav aria-label="Разделы">
+        <a href="#features">Возможности</a>
+        <a href="#ai">Как работает ИИ</a>
+        <a href="#download">Скачать</a>
+        <a href="#faq">Вопросы</a>
+      </nav>
+      <a class="btn main" href="https://dev-geniy.github.io/mono-pen/" target="_blank" rel="noopener">Открыть редактор</a>
+    </header>
+
+    <main>
+      <div class="hero">
+        <div>
+          <h1>Пишите код. Рутину отдайте ИИ.</h1>
+          <p class="lead">MonoPen показывает код и результат рядом, сам находит ошибки и вносит точные правки по вашей просьбе. Бесплатно, без регистрации, даже без интернета.</p>
+          <div class="cta">
+            <a class="btn main" href="https://dev-geniy.github.io/mono-pen/" target="_blank" rel="noopener">Открыть MonoPen бесплатно</a>
+            <a class="btn ghost" href="#download">Скачать на компьютер</a>
+          </div>
+          <ul class="free">
+            <li>Бесплатно навсегда</li>
+            <li>Без регистрации</li>
+            <li>Работает офлайн</li>
+          </ul>
+        </div>
+
+        <div class="demo" aria-label="Пример: ИИ меняет цвет кнопки">
+          <div class="window">
+            <div class="bar"><i></i><i></i><i></i><b>index.html</b></div>
+            <div class="split">
+              <pre class="code"><span class="line"><span class="t">&lt;style&gt;</span></span><span class="line">  <span class="a">button</span> {</span><span class="line" id="demoLine">    background: <span class="s" id="demoColor">#8a8899</span>;</span><span class="line">  }</span><span class="line"><span class="t">&lt;/style&gt;</span></span><span class="line"><span class="c">&lt;!-- ... --&gt;</span></span><span class="line"><span class="t">&lt;button&gt;</span>Купить<span class="t">&lt;/button&gt;</span></span></pre>
+              <div class="result" id="demoResult"><div class="card"><strong>Новая коллекция</strong><button type="button" tabindex="-1">Купить</button></div></div>
+            </div>
+          </div>
+          <div class="patch" id="demoPatch">
+            <small>Вы: «сделай кнопку фирменного цвета»</small>
+            @@FIND<br>&nbsp;&nbsp;background: #8a8899;<br>@@REPLACE<br>&nbsp;&nbsp;background: <em>#4b3df5</em>;<br>@@END
+          </div>
+          <span class="status" id="demoStatus" hidden>Проверено ИИ ✓</span>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <section class="mist" id="features">
+    <div class="wrap">
+      <div class="head">
+        <h2>Всё для работы с кодом в одном окне</h2>
+        <p>Новичок соберёт первую страницу за вечер, опытный разработчик сэкономит часы на мелких правках.</p>
+      </div>
+      <div class="features">
+        <article class="feature big ink">
+          <h3>ИИ, который не ломает код</h3>
+          <p>Он присылает только точечные правки. MonoPen применяет их, проверяет синтаксис и показывает сравнение «до и после», если что-то вызывает сомнения. Одно нажатие Ctrl+Z возвращает всё как было.</p>
+          <div class="art"><span class="kbd">Ctrl K</span>задача для ИИ</div>
+        </article>
+        <article class="feature big">
+          <h3>Код и результат рядом</h3>
+          <p>Предпросмотр обновляется во время набора. Пополам, только код или результат на весь экран, ширина компьютера, планшета и телефона, встроенная консоль.</p>
+          <div class="art"><span class="kbd">Ctrl 1</span><span class="kbd">Ctrl 2</span>переключение видов</div>
+        </article>
+        <article class="feature mid">
+          <h3>Ошибки видны сразу</h3>
+          <p>HTML, CSS, JavaScript и JSON проверяются мгновенно, без ИИ и без интернета.</p>
+          <div class="art errors"><span><b>12:5</b> не закрыт &lt;div&gt;</span><span><b>31:18</b> пропущена скобка</span></div>
+        </article>
+        <article class="feature mid">
+          <h3>Ответ из любого чата</h3>
+          <p>Скопируйте ответ ChatGPT или Gemini и нажмите Ctrl+V: вместо вставки текста произойдёт аккуратная замена.</p>
+          <div class="art"><span class="kbd">Ctrl V</span>и правка на месте</div>
+        </article>
+        <article class="feature mid">
+          <h3>Поиск целым блоком</h3>
+          <p>Ctrl+F находит не строку, а кусок кода любой длины, даже если отступы отличаются.</p>
+          <div class="art"><span class="kbd">Ctrl F</span>много строк сразу</div>
+        </article>
+        <article class="feature mid">
+          <h3>13 тем и неон</h3>
+          <p>Светлая, тёмная, киберпанк, синтвейв, матрица, ламповый терминал и другие. Подсветка кода со свечением.</p>
+          <div class="art themes" aria-hidden="true"><i style="background:#ffffff;border:1px solid #d9d8e3"></i><i style="background:#ff2bd6"></i><i style="background:#ff8a3d"></i><i style="background:#22ff6a"></i><i style="background:#2fd3ff"></i></div>
+        </article>
+        <article class="feature mid">
+          <h3>Галерея проектов</h3>
+          <p>Живые миниатюры, поиск, копии и история изменений. Всё хранится на вашем устройстве.</p>
+          <div class="art"><span class="kbd">Ctrl P</span>все проекты</div>
+        </article>
+        <article class="feature mid">
+          <h3>Выгрузка в один клик</h3>
+          <p>В репозиторий GitHub, Gist, Telegram, на вебхук или файлом. Ссылкой можно поделиться с командой.</p>
+          <div class="art">GitHub · Telegram · Gist</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="ai">
+    <div class="wrap">
+      <div class="head">
+        <h2>Как ИИ меняет ваш код</h2>
+        <p>Свой бесплатный ключ подключается за пару минут: Groq, Google Gemini, OpenRouter, Mistral и другие. Пошаговая инструкция есть прямо в настройках.</p>
+      </div>
+      <ol class="steps">
+        <li><h3>Вы описываете задачу</h3><p>Обычными словами: «добавь тёмную тему», «исправь форму». Можно выделить нужный участок.</p></li>
+        <li><h3>ИИ пишет правки</h3><p>Не весь файл, а только изменения. Это быстро и бережёт бесплатные лимиты.</p></li>
+        <li><h3>MonoPen проверяет</h3><p>Применяет правки к черновику, ищет ошибки и просит ИИ подтвердить результат.</p></li>
+        <li><h3>Вы видите итог</h3><p>Код обновляется, а прогресс каждого шага виден в панели ИИ.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="mist">
+    <div class="wrap">
+      <div class="head">
+        <h2>Двадцать языков в одном редакторе</h2>
+        <p>Подсветка, подсказки, поиск блоками и помощь ИИ для каждого. Для веб-языков есть живой предпросмотр.</p>
+      </div>
+      <div class="langs">
+        <span class="web">HTML</span><span class="web">CSS</span><span class="web">JavaScript</span><span class="web">TypeScript</span><span class="web">Markdown</span><span class="web">SVG</span><span class="web">JSON</span>
+        <span>Python</span><span>PHP</span><span>SQL</span><span>Java</span><span>C#</span><span>C / C++</span><span>Go</span><span>Rust</span><span>Kotlin</span><span>Swift</span><span>Ruby</span><span>Bash</span><span>YAML</span><span>XML</span>
+      </div>
+      <p class="note">Выделенные языки запускаются прямо в предпросмотре.</p>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap">
+      <div class="head">
+        <h2>Где удобно, там и работайте</h2>
+        <p>Проекты, темы и настройки одинаковы везде. Новые версии приходят сами: при запуске MonoPen предложит обновиться.</p>
+      </div>
+      <div class="get">
+        <a class="web" href="https://dev-geniy.github.io/mono-pen/" target="_blank" rel="noopener">
+          <h3>В браузере</h3>
+          <p>Откройте и начните. Можно установить как приложение: на компьютер, телефон или Mac.</p>
+          <span>Открыть редактор</span>
+        </a>
+        <a href="https://github.com/Dev-Geniy/mono-pen/releases/latest" target="_blank" rel="noopener">
+          <h3>Windows</h3>
+          <p>Программа с установщиком, ярлыком на рабочем столе и автоматическими обновлениями.</p>
+          <span>Скачать для Windows</span>
+        </a>
+        <a href="https://github.com/Dev-Geniy/mono-pen/releases/latest" target="_blank" rel="noopener">
+          <h3>Linux</h3>
+          <p>Один файл AppImage: скачайте, разрешите запуск и работайте.</p>
+          <span>Скачать для Linux</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="mist">
+    <div class="wrap gift">
+      <div>
+        <h2>Бесплатно. Без подписок и рекламы.</h2>
+        <p class="lead" style="margin-top:20px">MonoPen развивается на энтузиазме. Если он экономит вам время, поддержите проект: каждая помощь ускоряет новые возможности.</p>
+      </div>
+      <div class="wallet">
+        <strong>USDT, сеть TRC-20 (TRON)</strong>
+        <code id="wallet">TUzZTShJoWE889oA6sT5RRqRuY1efsvsFH</code>
+        <button type="button" id="copyWallet">Скопировать адрес</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap faq">
+      <h2 style="margin-bottom:34px">Вопросы</h2>
+      <details>
+        <summary>Это правда бесплатно?</summary>
+        <p>Да. Редактор, предпросмотр, проверка кода, темы и программа для компьютера бесплатны. ИИ работает через ваш личный ключ, а у Groq, Gemini и OpenRouter есть бесплатные тарифы.</p>
+      </details>
+      <details>
+        <summary>Нужен ли ИИ, чтобы пользоваться?</summary>
+        <p>Нет. Без ключа работают редактор, живой предпросмотр, проверка ошибок, поиск блоками и проекты. А ответ из любого чата можно вставить через Ctrl+V.</p>
+      </details>
+      <details>
+        <summary>Где хранятся мои проекты?</summary>
+        <p>На вашем устройстве, в браузере или в программе. На сервер ничего не отправляется, пока вы сами не выгрузите проект в GitHub, Telegram или по ссылке. Для переноса между устройствами скачайте файл или используйте GitHub.</p>
+      </details>
+      <details>
+        <summary>Какие языки можно запускать?</summary>
+        <p>HTML, CSS, JavaScript, TypeScript, Markdown, SVG и JSON показываются в предпросмотре. Python, Go, Rust и другие языки редактируются с подсветкой и помощью ИИ, а запускаются у вас на компьютере.</p>
+      </details>
+      <details>
+        <summary>Сколько запросов к ИИ можно сделать?</summary>
+        <p>Столько, сколько даёт бесплатный тариф вашего провайдера; обычно хватает на десятки задач в день. Счётчик запросов виден в нижней строке. Можно подключить несколько провайдеров: если у одного закончится лимит, MonoPen спросит следующего.</p>
+      </details>
+    </div>
+  </section>
+
+  <div class="final">
+    <div class="wrap">
+      <h2>Откройте и сделайте свою первую страницу</h2>
+      <a class="btn main" href="https://dev-geniy.github.io/mono-pen/" target="_blank" rel="noopener">Открыть MonoPen</a>
+    </div>
+  </div>
+
+  <footer>
+    <div class="wrap">
+      <span>MonoPen — бесплатный редактор кода с ИИ</span>
+      <a href="https://github.com/Dev-Geniy/mono-pen" target="_blank" rel="noopener">Исходный код на GitHub</a>
+    </div>
+  </footer>
+
+  <script>
+    // Демонстрация: правка от ИИ появляется, применяется и подтверждается, затем всё повторяется.
+    (() => {
+      const patch = document.getElementById('demoPatch');
+      const line = document.getElementById('demoLine');
+      const color = document.getElementById('demoColor');
+      const result = document.getElementById('demoResult');
+      const status = document.getElementById('demoStatus');
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const done = () => { color.textContent = '#4b3df5'; result.classList.add('done'); status.hidden = false; };
+      if (still) { patch.classList.add('show'); done(); return; }
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      (async function loop() {
+        for (;;) {
+          color.textContent = '#8a8899'; result.classList.remove('done'); status.hidden = true; patch.classList.remove('show');
+          await wait(1400);
+          patch.classList.add('show');
+          await wait(1600);
+          line.classList.add('hot');
+          await wait(500);
+          done();
+          await wait(700);
+          line.classList.remove('hot');
+          await wait(3800);
+        }
+      })();
+    })();
+
+    document.getElementById('copyWallet').addEventListener('click', async (e) => {
+      const text = document.getElementById('wallet').textContent;
+      try { await navigator.clipboard.writeText(text); e.target.textContent = 'Скопировано'; }
+      catch (err) { getSelection().selectAllChildren(document.getElementById('wallet')); e.target.textContent = 'Выделено: нажмите Ctrl+C'; }
+    });
+  </script>
+</body>
+</html>

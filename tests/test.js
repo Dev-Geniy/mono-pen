@@ -160,3 +160,34 @@ test('все файлы из index.html и списка офлайна суще�
   const { assets } = require('../scripts/release.js');
   for (const file of used) assert.ok(assets().includes(file), 'нет в списке офлайна: ' + file);
 });
+
+test('языки: проверка CSS, JS и JSON с номером строки', () => {
+  const Checks = require('../js/checks.js');
+  const css = Checks.runFor('a {\n  color: red;\n', 'css');
+  assert.ok(css.some((i) => i.level === 'error' && /не закрыта \{/.test(i.message)));
+  const js = Checks.runFor('const a = 1;\nconst b = ;\n', 'javascript');
+  assert.equal(js[0].line, 2);
+  const json = Checks.runFor('{\n  "a": 1,\n}', 'json');
+  assert.ok(json[0].message.startsWith('JSON:') && json[0].line === 3);
+  assert.deepEqual(Checks.runFor('print("ok")', 'python'), []);
+  assert.deepEqual(Checks.introduced('x = 1', 'x = 2', 'javascript'), []);
+});
+
+test('языки: предпросмотр Markdown безопасен', () => {
+  const L = require('../js/languages.js');
+  const html = L.markdown('# Заголовок\n\n**жирный** [ссылка](javascript:alert(1)) <script>x</script>\n\n- [x] готово');
+  assert.ok(html.includes('<h1>Заголовок</h1>') && html.includes('<strong>жирный</strong>'));
+  assert.ok(!html.includes('<script>') && !html.includes('href="javascript'));
+  assert.ok(html.includes('checked'));
+  assert.equal(L.fromFile('main.PY'), 'python');
+  assert.equal(L.fromFile('a.exe'), null);
+  assert.ok(L.preview('print(1)', 'python').includes('нет предпросмотра'));
+  assert.ok(L.preview('console.log(1)', 'javascript').includes('<script>'));
+});
+
+test('ИИ получает название языка в промте', () => {
+  const AI = require('../js/ai.js');
+  const m = AI.editMessages('x', { partial: false, text: 'print(1)' }, null, [], 'Python');
+  assert.ok(m[0].content.includes('ONE Python file'));
+  assert.ok(AI.SYSTEM_EDIT.includes('ONE HTML file'));
+});

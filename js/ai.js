@@ -20,19 +20,19 @@ Rules:
 5. One change = one block, top to bottom. Blocks must not overlap.
 6. Never write "..." or "rest unchanged".`;
 
-  const SYSTEM_EDIT = `You are a patch generator for ONE HTML file. A program parses your reply, not a human.
+  const systemEdit = (lang = 'HTML') => `You are a patch generator for ONE ${lang} file. A program parses your reply, not a human.
 Reply ONLY with patch blocks. No explanations, no markdown, no code fences.
 ${FORMAT}
 Change only what the task requires.
 If the file is empty, or the task is to build a new page from scratch, reply with the whole file instead:
 @@FULL
-<!doctype html> ... complete file ...
+... complete ${lang} file ...
 @@END
 If the task cannot be understood, reply:
 @@ASK
 one short question in the language of the task`;
 
-  const SYSTEM_VERIFY = `You check an edited HTML file. A program parses your reply.
+  const systemVerify = (lang = 'HTML') => `You check an edited ${lang} file. A program parses your reply.
 Check only: is the TASK done, and did the change break anything. Do not restyle, refactor or add features.
 If everything is correct reply with exactly one word:
 ГОТОВО
@@ -114,14 +114,14 @@ ${FORMAT}`;
   // Скиллы пользователя добавляются к задаче как правила проекта.
   const rulesText = (rules) => (rules && rules.length ? 'PROJECT RULES:\n- ' + rules.join('\n- ') + '\n\n' : '');
 
-  function editMessages(task, ctx, selectionText, rules) {
+  function editMessages(task, ctx, selectionText, rules, lang) {
     let user = rulesText(rules) + 'TASK:\n' + task + '\n\n';
     if (selectionText) user += 'THE USER SELECTED THIS PART:\n' + selectionText + '\n\n';
     user += ctx.partial
       ? 'FILE FRAGMENTS (the file is larger; copy FIND only from these; @@FULL is forbidden; do not copy "-----" lines):\n'
       : 'FILE:\n';
     user += ctx.text || '(empty file)';
-    return [{ role: 'system', content: SYSTEM_EDIT }, { role: 'user', content: user }];
+    return [{ role: 'system', content: systemEdit(lang) }, { role: 'user', content: user }];
   }
 
   // Участки, изменённые между двумя версиями (общее начало и конец отбрасываются).
@@ -139,13 +139,13 @@ ${FORMAT}`;
     return { partial: true, text: text.slice(0, Math.floor(budget * 3.4)) };
   }
 
-  function verifyMessages(task, before, after, blocks, issues, budget) {
+  function verifyMessages(task, before, after, blocks, issues, budget, lang) {
     let changes = blocks.map((b) => '- OLD:\n' + b.find + '\n- NEW:\n' + b.replace).join('\n');
     if (estimateTokens(changes) > budget / 3) changes = '(too long, see the file)';
     const ctx = changedContext(before, after, budget - estimateTokens(changes));
     const auto = issues.length ? issues.map((i) => 'line ' + i.line + ': ' + i.message).join('\n') : 'no errors';
     return [
-      { role: 'system', content: SYSTEM_VERIFY },
+      { role: 'system', content: systemVerify(lang) },
       { role: 'user', content: 'TASK:\n' + task + '\n\nAUTOMATIC CHECK:\n' + auto + '\n\nCHANGES:\n' + (changes || '(file created)') +
         '\n\n' + (ctx.partial ? 'CURRENT FILE (changed fragments only):\n' : 'CURRENT FILE:\n') + ctx.text },
     ];
@@ -176,12 +176,12 @@ ${FORMAT}`;
   }
 
   /* Проверка готового черновика: до двух раундов исправлений. */
-  async function verify({ task, before, draft, blocks, call, budget, onStep, maxRounds = 2, rules }) {
+  async function verify({ task, before, draft, blocks, call, budget, onStep, maxRounds = 2, rules, lang = 'html', langName }) {
     let current = draft;
     for (let round = 1; round <= maxRounds; round++) {
       onStep('verify', 'Проверка ИИ' + (round > 1 ? ' (повтор)' : ''));
-      const issues = Checks.introduced(before, current);
-      const text = await ask(call, verifyMessages(rulesText(rules) + task, before, current, blocks, issues, budget), 2000);
+      const issues = Checks.introduced(before, current, lang);
+      const text = await ask(call, verifyMessages(rulesText(rules) + task, before, current, blocks, issues, budget, langName), 2000);
       const parsed = Patch.parseReply(text);
       if (parsed.done) return { draft: current, verified: true, note: '' };
       const next = toDraft(current, parsed, true);
@@ -194,9 +194,9 @@ ${FORMAT}`;
   }
 
   /* Полный цикл по задаче пользователя. */
-  async function runTask({ task, source, selection, call, budget = 4500, limit = 7700, rules = [], check = 'always', onStep = () => {} }) {
+  async function runTask({ task, source, selection, call, budget = 4500, limit = 7700, rules = [], check = 'always', onStep = () => {}, lang = 'html', langName = 'HTML' }) {
     const ctx = buildContext(source, task, selection, budget);
-    const messages = editMessages(task, ctx, selection && selection.text, rules);
+    const messages = editMessages(task, ctx, selection && selection.text, rules, langName);
     onStep('generate', ctx.partial ? 'Генерация (по фрагментам файла)' : 'Генерация');
     let text = await ask(call, messages, 0, limit);
     let parsed = Patch.parseReply(text);
@@ -217,20 +217,20 @@ ${FORMAT}`;
     }
     onStep('apply', made.full ? 'Получен файл целиком' : 'Блоков заменено: ' + made.blocks.length);
 
-    const issuesNow = Checks.introduced(source, made.draft);
+    const issuesNow = Checks.introduced(source, made.draft, lang);
     let draft = made.draft, verified = null, note = '';
     const needCheck = check === 'always' || (check === 'smart' && (issuesNow.length > 0 || made.loose > 0 || made.full));
     if (needCheck) {
       try {
-        ({ draft, verified, note } = await verify({ task, before: source, draft, blocks: made.blocks, call, budget, onStep, rules }));
+        ({ draft, verified, note } = await verify({ task, before: source, draft, blocks: made.blocks, call, budget, onStep, rules, lang, langName }));
       } catch (e) { verified = false; note = e.message; }
     }
-    return finish(source, draft, verified, note, made.full);
+    return finish(source, draft, verified, note, made.full, lang);
   }
 
   // Решает, можно ли заменить сразу или нужно показать различия.
-  function finish(source, draft, verified, note, full) {
-    const issues = Checks.introduced(source, draft);
+  function finish(source, draft, verified, note, full, lang) {
+    const issues = Checks.introduced(source, draft, lang);
     const reasons = [];
     if (verified === false) reasons.push(note || 'проверка не пройдена');
     if (issues.length) reasons.push('новые ошибки в коде: ' + issues.map((i) => i.message).join(', '));
@@ -239,12 +239,12 @@ ${FORMAT}`;
   }
 
   // Промт, чтобы пользоваться любым внешним ИИ и вставлять ответ через Ctrl+V.
-  function externalPrompt(task, source, selection, rules) {
-    return SYSTEM_EDIT + '\nPut the whole reply into one code block so it can be copied.\n\n' +
-      editMessages(task || '(опишите задачу здесь)', { partial: false, text: source }, selection && selection.text, rules)[1].content;
+  function externalPrompt(task, source, selection, rules, langName) {
+    return systemEdit(langName) + '\nPut the whole reply into one code block so it can be copied.\n\n' +
+      editMessages(task || '(опишите задачу здесь)', { partial: false, text: source }, selection && selection.text, rules, langName)[1].content;
   }
 
-  const api = { SYSTEM_EDIT, SYSTEM_VERIFY, estimateTokens, inputTokens, buildContext, editMessages, verifyMessages, runTask, verify, toDraft, finish, externalPrompt };
+  const api = { SYSTEM_EDIT: systemEdit(), SYSTEM_VERIFY: systemVerify(), systemEdit, estimateTokens, inputTokens, buildContext, editMessages, verifyMessages, runTask, verify, toDraft, finish, externalPrompt };
   if (isNode) module.exports = api;
   else root.AI = api;
 })(typeof self !== 'undefined' ? self : this);
