@@ -27,8 +27,14 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || url.origin !== location.origin || !url.href.startsWith(self.registration.scope)) return;
   if (url.searchParams.has('fresh')) return; // проверка новой версии идёт в сеть
   event.respondWith(caches.open(CACHE).then(async (cache) => {
-    const page = event.request.mode === 'navigate' && /\/(index\.html)?$/.test(url.pathname);
-    const hit = await cache.match(page ? './' : event.request, { ignoreSearch: true });
+    // Редактор — только корень сайта. Другие страницы (например landing/) отдаются своими файлами.
+    const scope = new URL(self.registration.scope).pathname;
+    let key = event.request;
+    if (event.request.mode === 'navigate') {
+      if (url.pathname === scope || url.pathname === scope + 'index.html') key = './';
+      else if (url.pathname.endsWith('/')) key = url.pathname + 'index.html';
+    }
+    const hit = await cache.match(key, { ignoreSearch: true });
     return hit || fetch(event.request);
   }));
 });
