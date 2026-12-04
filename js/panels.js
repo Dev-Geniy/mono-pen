@@ -4,7 +4,7 @@
   const { $, h, local, copy } = window.UI;
   let host = null; // действия и настройки приложения
   let tab = 'view';
-  const TABS = { view: 'Вид', ai: 'ИИ и ключи', limits: 'Лимиты', skills: 'Скиллы', connectors: 'Коннекторы', about: 'О программе' };
+  const TABS = { view: 'Вид', ai: 'ИИ и ключи', limits: 'Лимиты', skills: 'Скиллы', connectors: 'Коннекторы', agents: 'Агенты', about: 'О программе' };
 
   const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
   const field = (label, props) => h('label', {}, label, h('input', Object.assign({ autocomplete: 'off', spellcheck: 'false' }, props)));
@@ -239,7 +239,40 @@
     ];
   }
 
-  const PAGES = { view, ai, limits, skills, connectors, about };
+  /* ---------- агенты (WebMCP) ---------- */
+  function agents() {
+    const s = host.settings;
+    const ok = Agent.supported();
+    return [
+      h('p', {}, 'ИИ-агент может сам работать в MonoPen: читать файлы, вносить правки, смотреть ошибки и консоль. Вы видите каждое изменение, Ctrl+Z его отменяет.'),
+      h('div', { class: 'box' },
+        h('b', {}, ok ? '✓ Этот браузер поддерживает инструменты для агентов' : 'Этот браузер пока не даёт сайтам инструменты для агентов'),
+        h('p', { class: 'muted small' }, ok ? 'Агентам доступно инструментов: ' + Agent.count() : 'Откройте MonoPen во встроенном браузере ChatGPT для компьютера или в браузере с поддержкой WebMCP.'),
+      ),
+      check('Разрешить агентам работать с проектом', s.agentEnabled !== false, (on) => { s.agentEnabled = on; host.applySettings(); Promise.resolve(Agent.enable(on)).then(render); }),
+      check('Показывать каждое изменение и спрашивать подтверждение', s.agentConfirm !== false, (on) => { s.agentConfirm = on; host.applySettings(); }),
+      h('details', { class: 'box', open: true },
+        h('summary', {}, h('b', {}, 'ChatGPT')),
+        h('ol', { class: 'steps' },
+          h('li', {}, 'Установите приложение ChatGPT для компьютера и откройте в нём встроенный браузер'),
+          h('li', {}, 'Перейдите на ', link(UI.siteUrl(), UI.siteUrl())),
+          h('li', {}, 'В адресной строке нажмите «Site tools»: там появятся инструменты MonoPen'),
+          h('li', {}, 'Напишите в чат задачу, например: «Сделай в MonoPen лендинг кофейни с тёмной темой»'),
+        ),
+        h('p', { class: 'muted small' }, 'Нужны модель и тариф, в которых ChatGPT поддерживает инструменты сайтов (Site tools).'),
+      ),
+      h('details', { class: 'box' },
+        h('summary', {}, h('b', {}, 'Chrome и другие агенты')),
+        h('p', { class: 'muted small' }, 'В Chrome поддержка WebMCP пока экспериментальная. Агенты в расширениях и Claude с управлением браузером могут вызывать инструменты MonoPen, когда браузер их предоставляет.'),
+      ),
+      h('details', { class: 'box' },
+        h('summary', {}, h('b', {}, 'Что умеют инструменты')),
+        h('ul', { class: 'steps' }, Agent.TOOLS.map((t) => h('li', {}, h('code', {}, t.name), ' — ', t.description))),
+      ),
+    ];
+  }
+
+  const PAGES = { view, ai, limits, skills, connectors, agents, about };
 
   function render() {
     const body = $('setBody');
@@ -257,8 +290,10 @@
 
   /* ---------- выгрузка ---------- */
   function openExport() {
+    host.saveProject();
     const project = host.project();
-    const code = host.code();
+    const code = host.bundled();
+    const all = host.files();
     const status = $('exportStatus');
     status.textContent = '';
     const run = async (button, work) => {
@@ -275,7 +310,7 @@
     const c = Connectors.config();
     const safe = (project.name.toLowerCase().replace(/[^a-zа-яіїєґ0-9]+/gi, '-').replace(/^-|-$/g, '') || 'page');
     const repo = h('input', { value: c.github.repo || '', placeholder: 'имя/проект' });
-    const path = h('input', { value: (local.get('ghPaths', {})[project.id]) || safe + '.html' });
+    const path = h('input', { value: (local.get('ghPaths', {})[project.id]) || (all.length > 1 ? safe + '/' + all[0].path : safe + '.' + Languages.ext(project.lang || 'html')) });
     const message = h('input', { value: 'Обновление ' + project.name });
     const target = () => ({ repo: repo.value.trim(), path: path.value.trim(), branch: c.github.branch });
 
@@ -283,7 +318,7 @@
     body.textContent = '';
     body.append(
       h('div', { class: 'row' },
-        h('button', { class: 'chip', onclick: () => { host.download(project); done('Файл скачан'); } }, 'Скачать .html'),
+        h('button', { class: 'chip', onclick: () => { host.download(project); done(all.length > 1 ? 'Архив скачан' : 'Файл скачан'); } }, all.length > 1 ? 'Скачать архив .zip' : 'Скачать файл'),
         h('button', { class: 'chip', onclick: () => copy(code).then((ok) => ok && done('Код скопирован')) }, 'Копировать код'),
         h('button', { class: 'chip', onclick: (e) => run(e.target, async () => {
           const url = await host.share();
@@ -300,7 +335,13 @@
           h('button', { class: 'primary', onclick: (e) => run(e.target, async () => {
             const t = target();
             if (await Connectors.exists(t) && !await UI.confirm('Файл ' + t.path + ' уже есть в ' + t.repo + '. Заменить его?', 'Заменить')) { status.textContent = 'Отменено'; return; }
-            const url = await Connectors.upload(Object.assign({ message: message.value, code }, t));
+            // Остальные файлы проекта кладутся в ту же папку, что и главный.
+            const dir = t.path.includes('/') ? t.path.slice(0, t.path.lastIndexOf('/') + 1) : '';
+            for (const f of all.slice(1)) {
+              status.textContent = 'Загружаю ' + f.path + '…';
+              await Connectors.upload({ repo: t.repo, branch: t.branch, path: dir + f.path, message: message.value, code: f.code, base64: f.base64 });
+            }
+            const url = await Connectors.upload(Object.assign({ message: message.value, code: all[0].code }, t));
             Connectors.set('github', { repo: t.repo });
             local.set('ghPaths', Object.assign(local.get('ghPaths', {}), { [project.id]: t.path }));
             done('Загружено', url);
@@ -315,9 +356,64 @@
           h('button', { class: 'chip', onclick: () => { $('exportDlg').close(); Panels.open('connectors'); } }, 'Настроить'),
         ),
       ),
-      h('p', { class: 'muted small' }, 'Секретный Gist и ссылку на проект может открыть любой, у кого есть адрес.'),
+      publishBox(project, all, run, done, status),
+      embedBox(project, code),
+      h('p', { class: 'muted small' }, 'Секретный Gist, опубликованный сайт и ссылку на проект может открыть любой, у кого есть адрес.'),
     );
     $('exportDlg').showModal();
+  }
+
+  /* Публикация сайта на GitHub Pages одной кнопкой. */
+  function publishBox(project, all, run, done, status) {
+    const html = (project.lang || 'html') === 'html';
+    const slug = (project.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'my-site').slice(0, 60);
+    const name = h('input', { value: project.pagesRepo || slug, placeholder: 'my-site' });
+    return h('div', { class: 'box' },
+      h('b', {}, 'Опубликовать сайт (GitHub Pages)'),
+      h('p', { class: 'muted small' }, html ? 'Получите адрес вида имя.github.io/сайт. Репозиторий создастся сам, главный файл станет index.html.'
+        : 'Публикация доступна для проектов, где главный файл HTML.'),
+      html ? h('label', {}, 'Имя сайта (репозитория)', name) : null,
+      html ? h('div', { class: 'row' },
+        h('button', { class: 'primary', onclick: (e) => run(e.target, async () => {
+          const files = all.map((f, i) => (i === 0 ? Object.assign({}, f, { path: 'index.html' }) : f));
+          const res = await Connectors.publishPages({ name: name.value.trim(), files, message: 'Публикация из MonoPen', onStep: (t) => { status.textContent = t + '…'; } });
+          project.pagesRepo = name.value.trim();
+          project.pagesUrl = res.url;
+          host.saveProject();
+          status.textContent = 'Опубликовано. Сайт откроется через 1–2 минуты: ';
+          status.append(link(res.url, res.url));
+        }) }, project.pagesUrl ? 'Обновить сайт' : 'Опубликовать'),
+        project.pagesUrl ? link(project.pagesUrl, project.pagesUrl) : null,
+        h('button', { class: 'chip', onclick: () => { $('exportDlg').close(); Panels.open('connectors'); } }, 'Токен GitHub'),
+      ) : null,
+      html ? h('p', { class: 'muted small' }, 'Токену нужны права Administration, Contents и Pages (Read and write) для всех репозиториев или выбранного.') : null,
+    );
+  }
+
+  /* Код для вставки работы на любой сайт: самодостаточная рамка или адрес опубликованного сайта. */
+  function embedBox(project, code) {
+    const height = h('select', {}, ['320', '480', '640', '800'].map((v) => h('option', { value: v }, v + ' px')));
+    height.value = '480';
+    const mode = h('select', {}, h('option', { value: 'inline' }, 'Код внутри рамки (работает везде)'),
+      project.pagesUrl ? h('option', { value: 'url' }, 'Ссылка на опубликованный сайт') : null);
+    const out = h('textarea', { rows: '4', readonly: true, spellcheck: 'false', style: 'font:12px var(--mono);width:100%' });
+    const attr = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const page = Languages.preview(code, project.lang || 'html');
+    const make = () => {
+      const style = 'width:100%;height:' + height.value + 'px;border:0;border-radius:12px';
+      out.value = mode.value === 'url'
+        ? '<iframe src="' + attr(project.pagesUrl) + '" title="' + attr(project.name) + '" loading="lazy" style="' + style + '"></iframe>'
+        : '<iframe title="' + attr(project.name) + '" loading="lazy" sandbox="allow-scripts allow-forms allow-popups allow-modals" style="' + style + '" srcdoc="' + attr(page) + '"></iframe>';
+    };
+    height.onchange = make; mode.onchange = make;
+    make();
+    return h('div', { class: 'box' },
+      h('b', {}, 'Встроить на сайт'),
+      h('div', { class: 'grid2' }, h('label', {}, 'Вариант', mode), h('label', {}, 'Высота', height)),
+      out,
+      h('div', { class: 'row' }, h('button', { class: 'chip', onclick: (e) => copy(out.value).then((ok) => { if (ok) e.target.textContent = 'Скопировано'; }) }, 'Скопировать код для вставки'),
+        h('span', { class: 'muted small' }, (new Blob([out.value]).size / 1024).toFixed(1) + ' КБ')),
+    );
   }
 
   window.Panels = {

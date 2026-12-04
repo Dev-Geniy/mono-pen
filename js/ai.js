@@ -244,7 +244,22 @@ ${FORMAT}`;
       editMessages(task || '(опишите задачу здесь)', { partial: false, text: source }, selection && selection.text, rules, langName)[1].content;
   }
 
-  const api = { SYSTEM_EDIT: systemEdit(), SYSTEM_VERIFY: systemVerify(), systemEdit, estimateTokens, inputTokens, buildContext, editMessages, verifyMessages, runTask, verify, toDraft, finish, externalPrompt };
+  /* Объяснение кода простыми словами: обычный текст, без блоков замены. */
+  function explainMessages({ code, selection, langName = 'HTML', question, budget = 4500 }) {
+    const ctx = selection ? { text: selection.text } : buildContext(code, question || '', null, budget);
+    return [
+      { role: 'system', content: 'You explain ' + langName + ' code to a beginner. Answer in Russian, in Markdown, short: what the code does, how it works step by step, ' +
+        'and possible problems or improvements if they exist. Do not rewrite the whole code. Max 250 words.' },
+      { role: 'user', content: (question ? 'QUESTION: ' + question + '\n\n' : '') + (selection ? 'SELECTED CODE (lines ' + selection.startLine + '-' + selection.endLine + '):\n' : 'CODE:\n') + ctx.text },
+    ];
+  }
+
+  async function explain({ call, ...opts }) {
+    const res = await call(explainMessages(opts), 900);
+    return res.text.trim();
+  }
+
+  const api = { SYSTEM_EDIT: systemEdit(), SYSTEM_VERIFY: systemVerify(), systemEdit, explain, explainMessages, estimateTokens, inputTokens, buildContext, editMessages, verifyMessages, runTask, verify, toDraft, finish, externalPrompt };
   if (isNode) module.exports = api;
   else root.AI = api;
 })(typeof self !== 'undefined' ? self : this);

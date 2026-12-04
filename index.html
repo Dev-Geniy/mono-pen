@@ -7,6 +7,7 @@
   <meta name="description" content="MonoPen: бесплатный редактор кода с ИИ-помощником, живым предпросмотром и галереей проектов">
   <meta name="theme-color" content="#ffffff">
   <title>MonoPen — редактор кода с ИИ</title>
+  <script src="js/frame-guard.js"></script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/style.css">
@@ -54,10 +55,12 @@
     <button data-act="save">Сохранить проект</button>
     <button data-act="import">Открыть файл</button>
     <button data-act="download">Скачать файл</button>
+    <button data-act="libs">Библиотеки и Tailwind…</button>
     <button data-act="history">История изменений</button>
     <button data-act="check">Проверить код</button>
     <button data-act="format">Форматировать код</button>
     <button data-act="prompt">Скопировать промт для другого ИИ</button>
+    <button data-act="present">Режим презентации</button>
     <hr>
     <button data-act="settings">Настройки</button>
     <button data-act="tour">Как это работает?</button>
@@ -67,9 +70,11 @@
 
   <nav id="themeMenu" class="popup" hidden></nav>
   <nav id="langMenu" class="popup" hidden></nav>
+  <nav id="addMenu" class="popup" hidden></nav>
 
   <main>
     <section id="codePane">
+      <div id="tabs" role="tablist" aria-label="Файлы проекта"></div>
       <div id="editor"></div>
 
       <div id="find" class="float" hidden>
@@ -101,6 +106,8 @@
         <label class="muted auto"><input id="autorun" type="checkbox"> вживую</label>
         <button id="btnConsole" class="chip" aria-pressed="false">Консоль <span id="logCount"></span></button>
         <button id="btnRun" class="chip" title="Ctrl+Enter">Обновить</button>
+        <button id="btnWindow" class="chip" title="Предпросмотр в отдельном окне (для второго монитора)">⧉ Окно</button>
+        <button id="btnPresent" class="chip" title="Презентация: только результат на весь экран (Esc — выход)">▶</button>
         <button id="btnFull" class="chip" title="Предпросмотр на весь экран и обратно">⤢</button>
       </div>
       <div id="stage"><iframe id="frame" title="Результат" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe></div>
@@ -132,6 +139,7 @@
     <div class="ai-body">
     <textarea id="task" rows="2" placeholder="Что сделать с кодом? Например: добавь тёмную тему и кнопку переключения"></textarea>
     <ol id="steps"></ol>
+    <div id="aiAnswer" hidden></div>
     <div id="skillBox" class="row" hidden></div>
     <div class="row">
       <span id="scope" class="chip static"></span>
@@ -146,6 +154,7 @@
       </label>
       <span class="grow"></span>
       <button id="aiCopy" class="chip" title="Для любого внешнего ИИ: вставьте ответ в редактор через Ctrl+V">Копировать промт</button>
+      <button id="aiExplain" class="chip" title="ИИ объяснит выделенный код или весь файл">Объяснить</button>
       <button id="aiRun" class="primary">Выполнить</button>
     </div>
     </div>
@@ -170,10 +179,11 @@
       <span id="galleryCount" class="muted"></span>
       <span class="grow"></span>
       <input id="gallerySearch" type="search" placeholder="Поиск по названию и коду">
-      <select id="gallerySort" aria-label="Сортировка"><option value="updated">Сначала новые</option><option value="name">По названию</option></select>
+      <select id="gallerySort" aria-label="Сортировка"><option value="updated">Сначала новые</option><option value="name">По названию</option><option value="fav">Сначала избранное</option></select>
       <button id="galleryImport" class="chip">Открыть .html</button>
       <button class="chip" data-close>Закрыть</button>
     </div>
+    <div id="galleryFilters" class="row"></div>
     <div id="galleryGrid"></div>
   </dialog>
 
@@ -219,6 +229,13 @@
     <div class="row"><span class="grow"></span><button id="welcomeClose" class="primary">Начать работу</button></div>
   </dialog>
 
+  <dialog id="libsDlg">
+    <div class="head"><b>Библиотеки</b><span class="muted small">подключаются в &lt;head&gt; главного файла, нужен интернет</span></div>
+    <input id="libsSearch" type="search" placeholder="Поиск: tailwind, анимации, графики…">
+    <div id="libsList"></div>
+    <div class="row"><span class="grow"></span><button class="chip" data-close>Готово</button></div>
+  </dialog>
+
   <dialog id="askDlg">
     <form method="dialog">
       <b id="askTitle"></b>
@@ -228,6 +245,7 @@
   </dialog>
 
   <input id="file" type="file" hidden>
+  <input id="assetFile" type="file" hidden>
 
   <!-- Библиотеки подключаются до загрузчика Monaco, иначе он перехватит их как AMD-модули. -->
   <script src="vendor/acorn.js"></script>
@@ -238,6 +256,9 @@
   <script src="js/dom.js"></script>
   <script src="js/patch.js"></script>
   <script src="js/languages.js"></script>
+  <script src="js/files.js"></script>
+  <script src="js/libraries.js"></script>
+  <script src="js/zip.js"></script>
   <script src="js/checks.js"></script>
   <script src="js/ai.js"></script>
   <script src="js/store.js"></script>
@@ -249,6 +270,7 @@
   <script src="js/welcome.js"></script>
   <script src="js/panels.js"></script>
   <script src="js/tour.js"></script>
+  <script src="js/agent.js"></script>
   <script src="vendor/monaco/vs/loader.js"></script>
   <script src="js/app.js"></script>
 </body>

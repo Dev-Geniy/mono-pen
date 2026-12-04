@@ -26,6 +26,7 @@
     ruby: ['Ruby', 'ruby', ['rb'], null, 'puts "Привет, MonoPen!"\n'],
     shell: ['Bash', 'shell', ['sh', 'bash'], null, '#!/usr/bin/env bash\necho "Привет, MonoPen!"\n'],
     yaml: ['YAML', 'yaml', ['yml', 'yaml'], null, 'name: MonoPen\nfree: true\nlanguages:\n  - HTML\n  - CSS\n'],
+    text: ['Текст', 'plaintext', ['txt'], null, ''],
     xml: ['XML', 'xml', ['xml'], null, '<?xml version="1.0" encoding="UTF-8"?>\n<project name="MonoPen">\n  <free>true</free>\n</project>\n'],
   };
 

@@ -45,7 +45,15 @@ function createWindow() {
     width: 1320, height: 860, minWidth: 380, minHeight: 480, backgroundColor: '#ffffff', title: 'MonoPen', autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
-  win.webContents.setWindowOpenHandler(({ url }) => { openOutside(url); return { action: 'deny' }; });
+  win.webContents.setWindowOpenHandler(({ url, frameName }) => {
+    // Отдельное окно предпросмотра: пустая страница, которую заполняет сам редактор.
+    if (url === 'about:blank' && frameName === 'monopen-preview') {
+      return { action: 'allow', overrideBrowserWindowOptions: { width: 1100, height: 780, title: 'MonoPen — предпросмотр', autoHideMenuBar: true,
+        webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false } } };
+    }
+    openOutside(url);
+    return { action: 'deny' };
+  });
   win.webContents.on('will-navigate', (event, url) => {
     if (!url.startsWith(HOME)) { event.preventDefault(); openOutside(url); }
   });

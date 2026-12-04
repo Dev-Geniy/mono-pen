@@ -43,13 +43,39 @@
     catch (e) { if (e.status === 404) return undefined; throw e; }
   }
 
-  async function upload({ repo, path, branch, message, code }) {
+  async function upload({ repo, path, branch, message, code, base64 }) {
     const url = fileUrl(repo, path);
-    const body = { message: message || 'Обновление из MonoPen', content: toBase64(code) };
+    const body = { message: message || 'Обновление из MonoPen', content: base64 || toBase64(code) };
     if (branch) body.branch = branch;
     body.sha = await sha(url, branch);
     const data = await github(url, { method: 'PUT', body: JSON.stringify(body) });
     return data.content.html_url;
+  }
+
+  /* Публикация сайта: репозиторий (создаётся при необходимости), файлы и GitHub Pages из ветки main. */
+  async function publishPages({ name, files, message, onStep = () => {} }) {
+    if (!/^[\w.-]{1,100}$/.test(name)) throw new Error('Имя репозитория: латиница, цифры, точка, дефис');
+    onStep('Проверяю токен');
+    const owner = (await github('/user')).login;
+    const repo = owner + '/' + name;
+    let branch = 'main';
+    try { branch = (await github('/repos/' + repo)).default_branch || 'main'; }
+    catch (e) {
+      if (e.status !== 404) throw e;
+      onStep('Создаю репозиторий ' + repo);
+      await github('/user/repos', { method: 'POST', body: JSON.stringify({ name, auto_init: true, description: 'Сайт, сделанный в MonoPen' }) });
+    }
+    for (const f of files) {
+      onStep('Загружаю ' + f.path);
+      await upload({ repo, path: f.path, branch, message, code: f.code, base64: f.base64 });
+    }
+    onStep('Включаю GitHub Pages');
+    try {
+      await github('/repos/' + repo + '/pages', { method: 'POST', body: JSON.stringify({ source: { branch, path: '/' } }) });
+    } catch (e) { if (e.status !== 409 && e.status !== 422) throw e; } // уже включено
+    let url = 'https://' + owner.toLowerCase() + '.github.io/' + name + '/';
+    try { url = (await github('/repos/' + repo + '/pages')).html_url || url; } catch (e) { /* адрес по умолчанию */ }
+    return { url, repo };
   }
 
   async function exists({ repo, path, branch }) { return Boolean(await sha(fileUrl(repo, path), branch)); }
@@ -92,5 +118,5 @@
     }
   }
 
-  window.Connectors = { config, set, upload, exists, download, gist, telegram, webhook, toBase64, fromBase64 };
+  window.Connectors = { config, set, upload, publishPages, exists, download, gist, telegram, webhook, toBase64, fromBase64 };
 })();

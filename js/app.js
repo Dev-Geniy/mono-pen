@@ -24,6 +24,9 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
       '    body { font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; }\n    button { padding: 10px 20px; cursor: pointer; }',
       '  <main>\n    <h1>Привет, MonoPen</h1>\n    <button id="btn">Нажми</button>\n  </main>',
       "    document.getElementById('btn').onclick = () => console.log('клик');")],
+    site: ['Сайт из трёх файлов: HTML, CSS, JS', page('Мой сайт', '', '  <main>\n    <h1>Мой сайт</h1>\n    <button id="btn">Нажми</button>\n  </main>', '').replace('  <style>\n\n  </style>\n', '  <link rel="stylesheet" href="style.css">\n').replace('</body>', '  <script src="script.js"></script>\n</body>'),
+      [{ name: 'style.css', code: 'body {\n  font-family: system-ui, sans-serif;\n  display: grid;\n  place-items: center;\n  min-height: 100vh;\n  margin: 0;\n}\n\nbutton {\n  padding: 10px 20px;\n  cursor: pointer;\n}\n' },
+        { name: 'script.js', code: "document.getElementById('btn').addEventListener('click', () => {\n  console.log('клик из script.js');\n});\n" }]],
     empty: ['Пустой файл', ''],
     landing: ['Лендинг', page('Лендинг',
       '    :root { --accent: #1f6f5c; }\n    body { font-family: system-ui, sans-serif; margin: 0; color: #1c1c1b; line-height: 1.6; }\n    header, section, footer { max-width: 880px; margin: 0 auto; padding: 56px 20px; }\n    h1 { font-size: clamp(32px, 6vw, 56px); line-height: 1.1; margin: 0 0 16px; }\n    .btn { display: inline-block; background: var(--accent); color: #fff; padding: 12px 22px; border-radius: 8px; text-decoration: none; }\n    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }\n    .card { border: 1px solid #e8e8e6; border-radius: 12px; padding: 20px; }',
@@ -38,6 +41,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
   const settings = Object.assign({
     url: '', token: '', budget: 0, auto: true, check: 'always', theme: 'system', codeTheme: '', layout: 'right', ratio: 50,
     fontSize: 13.5, fontFamily: '', tabSize: 2, wrap: false, minimap: window.innerWidth > 900, lineNumbers: 'on', autorun: true,
+    agentEnabled: true, agentConfirm: true,
   }, local.get('settings', {}));
   if (!settings.theme) settings.theme = 'system';
   const backendUrl = () => settings.url || (window.MONO_CONFIG || {}).backendUrl || '';
@@ -48,16 +52,30 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
   function setStatus(text) { $('status').textContent = text; $('status').title = text; }
 
   const currentName = () => $('name').value.trim() || 'Без названия';
+  /* ---------- файлы проекта: у каждого своя модель редактора и вкладка ---------- */
+  let active = 'main';
+  const models = new Map(), viewStates = new Map();
+  const files = () => (project && project.files) || [];
+  const fileById = (id) => files().find((f) => f.id === id);
+  const langOf = (id) => (id === 'main' ? (project && project.lang) || 'html' : Files.langOf((fileById(id) || {}).name || ''));
+  const lang = () => (project ? langOf(active) : 'html');
+  const activeName = () => (active === 'main' ? Files.mainName(project) : fileById(active).name);
+  const histId = () => (active === 'main' ? project.id : project.id + ':' + active);
+  const mainCode = () => (models.get('main') ? models.get('main').getValue() : project.code);
+
   function persist() {
     if (!project || !editor) return;
-    const code = editor.getValue();
     const name = currentName();
-    if (code === project.code && name === project.name) return;
-    Object.assign(project, { code, name, updated: Date.now() });
+    let changed = name !== project.name;
+    for (const [id, model] of models) {
+      const value = model.getValue();
+      if (id === 'main') { if (value !== project.code) { project.code = value; changed = true; } }
+      else { const f = fileById(id); if (f && f.code !== value) { f.code = value; changed = true; } }
+    }
+    if (!changed) return;
+    Object.assign(project, { name, updated: Date.now() });
     Store.save(project);
   }
-
-  const lang = () => (project && project.lang) || 'html';
 
   function setLanguage(id) {
     monaco.editor.setModelLanguage(editor.getModel(), Languages.monacoId(id));
@@ -65,31 +83,190 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     $('file').accept = Languages.accept();
   }
 
+  function makeModel(code, language) {
+    const model = monaco.editor.createModel(code || '', Languages.monacoId(language));
+    model.setEOL(monaco.editor.EndOfLineSequence.LF);
+    model.updateOptions({ tabSize: settings.tabSize, indentSize: settings.tabSize });
+    return model;
+  }
+
   function openProject(p) {
     persist();
     project = p;
     $('name').value = p.name;
-    setLanguage(lang());
+    for (const m of models.values()) m.dispose();
+    models.clear();
+    viewStates.clear();
+    models.set('main', makeModel(p.code, p.lang || 'html'));
+    for (const f of p.files || []) if (!Files.isAsset(f)) models.set(f.id, makeModel(f.code, Files.langOf(f.name)));
+    active = 'main';
     loading = true;
-    editor.setValue(p.code);
+    editor.setModel(models.get('main'));
     loading = false;
+    setLanguage(lang());
     lastChange = null;
     $('undoChange').hidden = $('showChange').hidden = true;
     local.set('current', p.id);
+    renderTabs();
     check();
     search(false);
     if (view.preview) run();
   }
 
-  function createProject(code, name, language) {
+  function switchTab(id) {
+    if (id === active || !models.has(id)) return;
+    viewStates.set(active, editor.saveViewState());
+    active = id;
+    loading = true;
+    editor.setModel(models.get(id));
+    loading = false;
+    if (viewStates.has(id)) editor.restoreViewState(viewStates.get(id));
+    setLanguage(lang());
+    renderTabs();
+    check();
+    search(false);
+    if (!$('ai').hidden) updateScope();
+    editor.focus();
+  }
+
+  function renderTabs() {
+    const bar = $('tabs');
+    bar.textContent = '';
+    for (const f of Files.list(project)) {
+      const asset = Files.isAsset(f);
+      const tab = h('div', { class: 'tab' + (f.id === active ? ' on' : '') + (asset ? ' asset' : ''), role: 'tab', 'aria-selected': String(f.id === active) },
+        h('button', { class: 'tab-name', title: f.id === 'main' ? 'Главный файл. Двойной щелчок — переименовать' : 'Двойной щелчок — переименовать',
+          onclick: () => (asset ? showAsset(f) : switchTab(f.id)), ondblclick: () => renameFile(f.id) }, asset ? '🖼 ' + f.name : f.name),
+        f.id === 'main' ? null : h('button', { class: 'tab-x', title: 'Удалить файл', 'aria-label': 'Удалить ' + f.name, onclick: () => deleteFile(f.id) }, '×'));
+      bar.append(tab);
+    }
+    bar.append(h('button', { class: 'tab-add', title: 'Добавить файл: стили, скрипт или картинку', 'aria-label': 'Добавить файл', onclick: addFileMenu }, '+'));
+  }
+
+  function addFileMenu(e) {
+    e.stopPropagation();
+    const menu = $('addMenu');
+    const show = menu.hidden;
+    closeMenus();
+    if (!show) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    Object.assign(menu.style, { left: Math.min(r.left, innerWidth - 260) + 'px', right: 'auto', top: r.bottom + 4 + 'px', bottom: 'auto' });
+    menu.textContent = '';
+    const suggest = ['style.css', 'script.js', 'about.html', 'data.json'].find((n) => !Files.list(project).some((f) => f.name === n)) || 'file.txt';
+    menu.append(
+      h('button', { onclick: async () => { const name = await UI.ask('Имя нового файла с расширением', suggest); if (name) addFile(name, ''); } }, 'Новый файл…'),
+      h('button', { onclick: () => $('assetFile').click() }, 'Загрузить файл или картинку…'),
+    );
+    menu.hidden = false;
+  }
+
+  function addFile(name, code, data) {
+    name = name.trim();
+    if (!Files.validName(name)) return setStatus('Имя файла с расширением: style.css, script.js, logo.png');
+    if (Files.list(project).some((f) => f.name.toLowerCase() === name.toLowerCase())) return setStatus('Файл ' + name + ' уже есть');
+    persist();
+    const f = { id: 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name };
+    if (data !== undefined) f.data = data; else f.code = code;
+    project.files = files().concat(f);
+    if (data === undefined) models.set(f.id, makeModel(code, Files.langOf(name)));
+    // Новый стиль или скрипт сразу подключается к главной странице.
+    if ((project.lang || 'html') === 'html' && /\.(css|m?js)$/i.test(name)) {
+      const linked = Files.link(mainCode(), name);
+      if (linked !== mainCode()) models.get('main').setValue(linked);
+    }
+    project.updated = Date.now();
+    persist();
+    Store.save(project);
+    renderTabs();
+    if (data === undefined) switchTab(f.id);
+    setStatus('Добавлен файл ' + name + (data === undefined && /\.(css|m?js)$/i.test(name) ? ' и подключён к ' + Files.mainName(project) : ''));
+    if (view.preview) run();
+    return f;
+  }
+
+  async function renameFile(id) {
+    const old = id === 'main' ? Files.mainName(project) : fileById(id).name;
+    const name = await UI.ask('Новое имя файла', old);
+    if (!name || name === old) return;
+    if (!Files.validName(name)) return setStatus('Имя файла с расширением, например about.html');
+    if (Files.list(project).some((f) => f.id !== id && f.name.toLowerCase() === name.toLowerCase())) return setStatus('Такой файл уже есть');
+    if (id === 'main') {
+      project.main = name;
+      const language = Languages.fromFile(name);
+      if (language && language !== (project.lang || 'html')) { project.lang = language; monaco.editor.setModelLanguage(models.get('main'), Languages.monacoId(language)); }
+    } else {
+      fileById(id).name = name;
+      if (models.has(id)) monaco.editor.setModelLanguage(models.get(id), Languages.monacoId(Files.langOf(name)));
+    }
+    project.updated = Date.now();
+    Store.save(project);
+    setLanguage(lang());
+    renderTabs();
+    check();
+    if (view.preview) run();
+  }
+
+  async function deleteFile(id) {
+    const f = fileById(id);
+    if (!f || !await UI.confirm('Удалить файл «' + f.name + '»? Вернуть будет нельзя.', 'Удалить')) return;
+    if (active === id) switchTab('main');
+    if (models.has(id)) { models.get(id).dispose(); models.delete(id); }
+    project.files = files().filter((x) => x.id !== id);
+    project.updated = Date.now();
+    Store.save(project);
+    renderTabs();
+    if (view.preview) run();
+    setStatus('Файл ' + f.name + ' удалён');
+  }
+
+  function showAsset(f) {
+    $('listTitle').textContent = f.name;
+    $('listBody').textContent = '';
+    const usage = /\.svg$/i.test(f.name) || Files.IMAGE.test(f.name) ? '<img src="' + f.name + '" alt="">' : f.name;
+    $('listBody').append(
+      h('img', { src: f.data, alt: f.name, style: 'max-width:100%;max-height:50vh;align-self:center;background:repeating-conic-gradient(#ddd 0 25%,#fff 0 50%) 0 0/16px 16px' }),
+      h('p', { class: 'muted small' }, 'Как использовать в коде:'),
+      h('code', {}, usage),
+      h('div', { class: 'row' },
+        h('button', { class: 'chip', onclick: () => copy(usage).then(() => setStatus('Скопировано')) }, 'Скопировать'),
+        h('button', { class: 'chip', onclick: () => { $('list').close(); deleteFile(f.id); } }, 'Удалить файл')),
+    );
+    $('list').showModal();
+  }
+
+  async function importAsset(file) {
+    if (!file) return;
+    if (Files.IMAGE.test(file.name)) {
+      if (file.size > 1.5e6) return setStatus('Картинка больше 1,5 МБ: уменьшите её');
+      const data = await new Promise((resolve) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.readAsDataURL(file); });
+      addFile(file.name.replace(/\s+/g, '-'), undefined, data);
+    } else if (Languages.fromFile(file.name)) {
+      if (file.size > 2e6) return setStatus('Файл больше 2 МБ');
+      addFile(file.name.replace(/\s+/g, '-'), Patch.eol(await file.text()));
+    } else setStatus('Этот тип файла не поддерживается: ' + file.name);
+  }
+
+  // Все файлы проекта для скачивания и выгрузки: текст как есть, картинки как base64.
+  function projectFiles(p) {
+    if (p === project) persist();
+    return Files.list(p).map((f) => (Files.isAsset(f)
+      ? { path: f.name, base64: f.data.split(',')[1] || '', bytes: Files.dataToBytes(f.data) }
+      : { path: f.name, code: f.code }));
+  }
+  const bundled = (p) => ((p.lang || 'html') === 'html' ? Files.bundle(p) : p.code);
+
+  function createProject(code, name, language, extra) {
     const p = Store.create(code, name);
-    if (language && language !== 'html') { p.lang = language; Store.save(p); }
+    if (language && language !== 'html') p.lang = language;
+    if (extra && extra.length) p.files = extra.map((f, i) => Object.assign({ id: 'f' + Date.now().toString(36) + i }, f));
+    Store.save(p);
     openProject(p);
     return p;
   }
 
   // Смена языка у открытого проекта: подсветка, проверка и предпросмотр перестраиваются.
   function changeLanguage(id) {
+    if (active !== 'main') return setStatus('Язык файла «' + activeName() + '» задаётся расширением: переименуйте вкладку двойным щелчком');
     if (id === lang()) return;
     project.lang = id;
     project.updated = Date.now();
@@ -113,7 +290,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
   function replaceDocument(code, label) {
     const before = editor.getValue();
     if (before === code) return setStatus('Изменений нет');
-    Store.snapshot(project.id, label, before);
+    Store.snapshot(histId(), label, before);
     const model = editor.getModel();
     const top = editor.getScrollTop();
     editor.pushUndoStop();
@@ -278,6 +455,15 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
       : tokens > aiLimits().budget ? 'файл большой: уйдут фрагменты' : 'весь файл · ~' + tokens + ' ток.';
   }
 
+  // Скиллы плюс список файлов проекта, чтобы ИИ правил только открытый файл.
+  function aiRules() {
+    const rules = Skills.rules();
+    if (files().length) {
+      rules.push('This project has files: ' + Files.list(project).map((f) => f.name).join(', ') + '. You are editing only ' + activeName() + '.');
+    }
+    return rules;
+  }
+
   // Размер запроса подбирается под первого провайдера в очереди.
   function aiLimits() {
     const first = Providers.chain(backendUrl())[0];
@@ -335,16 +521,17 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
       return;
     }
     $('steps').textContent = '';
+    $('aiAnswer').hidden = true;
     startWork();
     const source = editor.getValue();
-    const owner = project;
+    const owner = project, ownerFile = active;
     let ok = false;
     try {
       const result = await AI.runTask({
-        task, source, selection: selectionInfo(), call, ...aiLimits(), rules: Skills.rules(),
+        task, source, selection: selectionInfo(), call, ...aiLimits(), rules: aiRules(),
         check: $('checkMode').value, onStep: step, lang: lang(), langName: Languages.name(lang()),
       });
-      if (owner !== project) throw new Error('Проект был переключён, результат не применён');
+      if (owner !== project || ownerFile !== active) throw new Error('Открыт другой файл или проект, результат не применён');
       if (result.question) { step('done', 'ИИ спрашивает: ' + result.question); ok = true; return; }
       step('done', result.verified ? 'Готово, проверка пройдена' : result.needsConfirm ? 'Нужно ваше решение: смотрите сравнение' : 'Замена выполнена без проверки ИИ');
       ok = true;
@@ -361,7 +548,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
   async function pastePatch(text) {
     if (busy) return setStatus('Дождитесь окончания текущей задачи');
     const source = editor.getValue();
-    const owner = project;
+    const owner = project, ownerFile = active;
     const parsed = Patch.parseReply(text);
     const made = AI.toDraft(source, parsed, false);
     if (!made.ok) {
@@ -382,14 +569,14 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
         try {
           ({ draft, verified, note } = await AI.verify({
             task: 'The user pasted a patch. Make sure nothing is broken.', before: source, draft, blocks: made.blocks,
-            call, ...aiLimits(), rules: Skills.rules(), onStep: step, lang: lang(), langName: Languages.name(lang()),
+            call, ...aiLimits(), rules: aiRules(), onStep: step, lang: lang(), langName: Languages.name(lang()),
           }));
         } catch (e) { verified = false; note = e.message; }
         ok = !!verified;
         step('done', verified ? 'Готово, проверка пройдена' : note, !verified);
         stopWork(ok);
       }
-      if (owner !== project) return setStatus('Проект был переключён, вставка не применена');
+      if (owner !== project || ownerFile !== active) return setStatus('Открыт другой файл или проект, вставка не применена');
       const result = AI.finish(source, draft, verified, note, made.full, lang());
       await deliver(result, source, 'Вставка: ' + (made.full ? 'файл' : made.blocks.length + ' бл.'));
     } finally { if (busy) stopWork(ok); }
@@ -483,7 +670,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     if (!hits.length) return;
     const source = editor.getValue();
     const targets = all ? hits : [hits[current]];
-    Store.snapshot(project.id, all ? 'До «заменить все»' : 'До замены', source);
+    Store.snapshot(histId(), all ? 'До «заменить все»' : 'До замены', source);
     editor.pushUndoStop();
     editor.executeEdits('replace', targets.map((h) => ({ range: toRange(h), text: replacementFor(source, h) })));
     editor.pushUndoStop();
@@ -500,6 +687,13 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     'addEventListener("error",e=>s("error",[e.message+(e.lineno?" (строка "+e.lineno+")":"")]));' +
     'addEventListener("unhandledrejection",e=>s("error",["Promise: "+(e.reason&&e.reason.message||e.reason)]));' +
     'addEventListener("DOMContentLoaded",()=>parent.postMessage({mono:1,type:"ready"},"*"));' +
+    // Ссылки и формы: у srcdoc адрес редактора, поэтому «#раздел» или «page.html» открыли бы сам редактор.
+    'document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a[href]");if(!a||e.defaultPrevented||e.button)return;const h=a.getAttribute("href").trim();' +
+    'if(h[0]==="#"){e.preventDefault();const t=h.length>1&&(document.getElementById(decodeURIComponent(h.slice(1)))||document.getElementsByName(decodeURIComponent(h.slice(1)))[0]);t?t.scrollIntoView({behavior:"smooth"}):scrollTo({top:0,behavior:"smooth"});return}' +
+    'if(/^(https?:|mailto:|tel:)/i.test(h)){if(!a.target){e.preventDefault();open(h,"_blank","noopener")}return}if(/^javascript:/i.test(h))return;' +
+    'e.preventDefault();s("warn",["Ссылка «"+h+"» ведёт на другую страницу; в предпросмотре переход отключён"])});' +
+    'document.addEventListener("submit",e=>{if(e.defaultPrevented)return;const f=e.target,u=f.getAttribute("action")||"";if(/^https?:/i.test(u)){f.target=f.target||"_blank";return}' +
+    'e.preventDefault();let d="";try{d=JSON.stringify(Object.fromEntries(new FormData(f)))}catch(x){}s("info",["Форма отправлена (в предпросмотре без перехода): "+d])});' +
     'for(const n of["localStorage","sessionStorage"]){try{window[n].length}catch(e){const m=new Map();Object.defineProperty(window,n,{value:{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>{m.set(k,String(v))},removeItem:k=>{m.delete(k)},clear:()=>m.clear(),key:i=>[...m.keys()][i]??null,get length(){return m.size}}})}}})()<\/script>';
 
   // Вставляется без переводов строк, чтобы номера строк в ошибках совпадали с редактором.
@@ -534,6 +728,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     pageFor(editor.getValue()).then((html) => {
       if (id !== runId) return;
       freshFrame().srcdoc = withBridge(html);
+      updateWindow(html);
       // Если страница не сообщила о загрузке, пробуем ещё раз (например, браузер пропустил отрисовку).
       watchdog = setTimeout(() => { if (!ready && view.preview && !retried) run(true); }, 2500);
     });
@@ -542,6 +737,8 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
 
   // Страница для предпросмотра на любом языке. TypeScript сначала переводится в JavaScript.
   async function pageFor(code) {
+    // Если главный файл HTML, показываем его со всеми стилями, скриптами и картинками проекта.
+    if ((project.lang || 'html') === 'html') return Files.bundle(project, mainCode());
     if (lang() !== 'typescript') return Languages.preview(code, lang());
     try {
       const worker = await (await monaco.languages.typescript.getTypeScriptWorker())(editor.getModel().uri);
@@ -549,6 +746,46 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
       return Languages.preview(code, 'typescript', out.outputFiles.length ? out.outputFiles[0].text : '');
     } catch (e) { return Languages.preview(code, 'typescript', 'console.error(' + JSON.stringify('Не удалось перевести TypeScript: ' + e.message) + ')'); }
   }
+  /* ---------- отдельное окно предпросмотра ---------- */
+  let previewWin = null;
+  function openWindow() {
+    if (previewWin && !previewWin.closed) { previewWin.focus(); return; }
+    previewWin = window.open('', 'monopen-preview', 'width=1100,height=780');
+    if (!previewWin) return setStatus('Браузер заблокировал новое окно: разрешите всплывающие окна для этого сайта');
+    const d = previewWin.document;
+    d.open();
+    d.write('<!doctype html><html lang="ru"><head><meta charset="utf-8"><title>MonoPen — предпросмотр</title>' +
+      '<style>html,body{margin:0;height:100%;background:#fff}iframe{border:0;width:100%;height:100%;display:block}</style></head>' +
+      '<body><iframe id="f" title="Результат" sandbox="allow-scripts allow-modals allow-forms allow-popups"></iframe></body></html>');
+    d.close();
+    pageFor(editor.getValue()).then(updateWindow);
+    setStatus('Предпросмотр открыт в отдельном окне: он обновляется вместе с кодом');
+  }
+  function updateWindow(html) {
+    if (!previewWin || previewWin.closed) return;
+    try {
+      const old = previewWin.document.getElementById('f');
+      const frame = old.cloneNode(false);
+      frame.srcdoc = withBridge(html);
+      old.replaceWith(frame);
+    } catch (e) { previewWin = null; }
+  }
+  // Обновлять окно, даже когда панель предпросмотра скрыта.
+  function refreshOutside() {
+    if (previewWin && !previewWin.closed && !view.preview) pageFor(editor.getValue()).then(updateWindow);
+  }
+
+  /* ---------- презентация: только результат на весь экран ---------- */
+  function present(on) {
+    document.body.classList.toggle('present', on);
+    if (on) {
+      if (!view.preview) setView({ preview: true });
+      run();
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      setStatus('Презентация: Esc — выход');
+    } else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+
   // Запуск после того, как панель получила размеры на экране.
   const runVisible = () => requestAnimationFrame(() => requestAnimationFrame(() => { if (view.preview && Date.now() - lastRun > 150) run(); }));
 
@@ -660,7 +897,8 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     if (!all.length) list.append(h('li', { class: 'empty' }, '✓ Синтаксических ошибок не найдено'));
     for (const i of all) {
       list.append(h('li', {}, h('button', { onclick: () => jump(i) },
-        h('span', { class: i.level }), h('span', { class: 'pos' }, i.line ? i.line + ':' + i.col : '—'), h('span', {}, i.message))));
+        h('span', { class: i.level }), h('span', { class: 'pos' }, i.line ? i.line + ':' + i.col : '—'), h('span', {}, i.message)),
+        i.level === 'error' ? h('button', { class: 'fix', title: 'ИИ исправит именно эту ошибку', onclick: () => fixProblem(i) }, 'Исправить') : null));
     }
   }
 
@@ -703,6 +941,13 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
 
   function download(p) {
     persist();
+    if ((p.files || []).length) {
+      const blob = Zip.zip(projectFiles(p).map((f) => ({ name: f.path, data: f.bytes || f.code })));
+      const z = h('a', { href: URL.createObjectURL(blob), download: fileName(p.name, 'html').replace(/\.html$/, '.zip') });
+      z.click();
+      setTimeout(() => URL.revokeObjectURL(z.href), 2000);
+      return;
+    }
     const a = h('a', { href: URL.createObjectURL(new Blob([p.code], { type: 'text/html' })), download: fileName(p.name, p.lang) });
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -741,16 +986,17 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
 
   function createFromDialog() {
     const language = $('newLang').value || 'html';
-    const code = language === 'html' ? TEMPLATES[$('newTemplate').value][1] : Languages.starter(language);
+    const template = TEMPLATES[$('newTemplate').value];
+    const code = language === 'html' ? template[1] : Languages.starter(language);
     $('newDlg').close();
     if ($('gallery').open) $('gallery').close();
-    createProject(code, $('newName').value.trim() || 'Без названия', language);
+    createProject(code, $('newName').value.trim() || 'Без названия', language, language === 'html' ? template[2] : null);
   }
 
   async function share() {
     persist();
     const owner = project;
-    const data = await api({ action: 'save', id: owner.remoteId || '', name: owner.name, code: owner.code });
+    const data = await api({ action: 'save', id: owner.remoteId || '', name: owner.name, code: bundled(owner) });
     owner.remoteId = data.id;
     Store.save(owner);
     return UI.siteUrl() + '?p=' + data.id;
@@ -771,7 +1017,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
   }
 
   async function copyPrompt() {
-    const text = AI.externalPrompt($('task').value.trim(), editor.getValue(), selectionInfo(), Skills.rules(), Languages.name(lang()));
+    const text = AI.externalPrompt($('task').value.trim(), editor.getValue(), selectionInfo(), aiRules(), Languages.name(lang()));
     if (await copy(text)) setStatus('Промт скопирован. Ответ ИИ вставьте в редактор через Ctrl+V');
   }
 
@@ -786,7 +1032,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
       fontSize: settings.fontSize, fontFamily: Themes.fontStack(settings.fontFamily), wordWrap: settings.wrap ? 'on' : 'off',
       minimap: { enabled: settings.minimap }, lineNumbers: settings.lineNumbers,
     });
-    editor.getModel().updateOptions({ tabSize: settings.tabSize, indentSize: settings.tabSize });
+    for (const m of models.values()) m.updateOptions({ tabSize: settings.tabSize, indentSize: settings.tabSize });
   }
 
   function themeMenu() {
@@ -800,13 +1046,83 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     menu.append(h('hr'), h('button', { onclick: () => Panels.open('view') }, 'Подсветка кода и вид…'));
   }
 
+  /* ---------- библиотеки ---------- */
+  function openLibs() {
+    if ((project.lang || 'html') !== 'html') return setStatus('Библиотеки подключаются к проектам, где главный файл HTML');
+    $('libsSearch').value = '';
+    renderLibs();
+    $('libsDlg').showModal();
+    $('libsSearch').focus();
+  }
+  function renderLibs() {
+    const q = $('libsSearch').value.trim().toLowerCase();
+    const list = $('libsList');
+    list.textContent = '';
+    const html = mainCode();
+    for (const [id, [title, note]] of Object.entries(Libraries.LIST)) {
+      if (q && !(title + ' ' + note + ' ' + id).toLowerCase().includes(q)) continue;
+      const on = Libraries.has(html, id);
+      list.append(h('div', { class: 'lib' + (on ? ' on' : ''), 'data-lib': id },
+        h('div', {}, h('b', {}, title), h('small', {}, note)),
+        h('button', { class: on ? 'chip' : 'primary', onclick: () => toggleLib(id) }, on ? 'Убрать' : 'Подключить')));
+    }
+  }
+  function toggleLib(id) {
+    if (active !== 'main') switchTab('main');
+    const html = editor.getValue();
+    const on = Libraries.has(html, id);
+    const next = on ? Libraries.remove(html, id) : Libraries.add(html, id);
+    replaceDocument(next, (on ? 'Убрана ' : 'Подключена ') + Libraries.LIST[id][0]);
+    renderLibs();
+  }
+
+  /* ---------- объяснение и точечное исправление с ИИ ---------- */
+  async function explainCode(question) {
+    if (busy) return;
+    openAI();
+    if (!Providers.chain(backendUrl()).length) {
+      $('steps').textContent = '';
+      step('error', 'Чтобы ИИ объяснял код, добавьте свой бесплатный ключ: кнопка «Подключить ИИ»', true);
+      return;
+    }
+    $('steps').textContent = '';
+    $('aiAnswer').hidden = true;
+    startWork();
+    let ok = false;
+    try {
+      step('explain', 'ИИ разбирает код…');
+      const sel = selectionInfo();
+      const text = await AI.explain({ call, code: editor.getValue(), selection: sel, langName: Languages.name(lang()), question, budget: aiLimits().budget });
+      step('done', 'Объяснение готово');
+      $('aiAnswer').textContent = '';
+      // Ответ показывается как Markdown, но через безопасный рендер без HTML из ответа.
+      const box = new DOMParser().parseFromString(Languages.markdown(text), 'text/html').body;
+      $('aiAnswer').append(...box.childNodes);
+      $('aiAnswer').hidden = false;
+      ok = true;
+    } catch (e) { step('error', e.message, true); }
+    finally { stopWork(ok); }
+  }
+
+  function fixProblem(issue) {
+    showProblems(false);
+    if (issue.line) {
+      const model = editor.getModel();
+      const from = Math.max(1, issue.line - 6), to = Math.min(model.getLineCount(), issue.line + 6);
+      editor.setSelection(new monaco.Selection(from, 1, to, model.getLineMaxColumn(to)));
+    }
+    openAI();
+    $('task').value = 'Исправь ошибку' + (issue.line ? ' на строке ' + issue.line : '') + ': ' + issue.message;
+    runAI();
+  }
+
   const actions = {
     new: newDialog,
     projects: () => { persist(); Gallery.open(); },
     save: saveProject,
     import: () => $('file').click(),
     download: () => download(project),
-    history: () => openList('История (до изменений)', Store.history(project.id).map((v) => ({
+    history: () => openList('История: ' + activeName(), Store.history(histId()).map((v) => ({
       title: v.label, at: v.at,
       open: async () => {
         if (await showDiff(editor.getValue(), v.code, { title: 'Вернуть эту версию?' }) === 'yes') replaceDocument(v.code, 'Восстановление');
@@ -818,9 +1134,11 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     settings: () => Panels.open(),
     welcome: () => Welcome.open(),
     tour: () => { closeMenus(); Tour.start(); },
+    libs: openLibs,
+    present: () => present(true),
     landing: () => window.open(new URL('landing/', document.baseURI).href, '_blank', 'noopener'),
   };
-  const closeMenus = () => { $('menu').hidden = $('themeMenu').hidden = $('langMenu').hidden = true; };
+  const closeMenus = () => { $('menu').hidden = $('themeMenu').hidden = $('langMenu').hidden = $('addMenu').hidden = true; };
 
   /* ---------- клавиши и кнопки ---------- */
   function hotkey(e) {
@@ -841,7 +1159,8 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     else if (mod && (e.code === 'Digit2' || e.code === 'Backslash')) stop(() => toggle('preview'));
     else if (e.key === 'F3' && !$('find').hidden) stop(() => move(e.shiftKey ? -1 : 1));
     else if (e.key === 'Escape') {
-      if (!$('menu').hidden || !$('themeMenu').hidden || !$('langMenu').hidden) stop(closeMenus);
+      if (!$('menu').hidden || !$('themeMenu').hidden || !$('langMenu').hidden || !$('addMenu').hidden) stop(closeMenus);
+      else if (document.body.classList.contains('present')) stop(() => present(false));
       else if (!$('find').hidden) stop(() => { closeFind(); editor.focus(); });
       else if (!$('ai').hidden) stop(closeAI);
       else if (!$('problems').hidden) stop(() => showProblems(false));
@@ -938,6 +1257,11 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     on($('findClose'), 'click', () => { closeFind(); editor.focus(); });
 
     on($('btnRun'), 'click', run);
+    on($('btnWindow'), 'click', openWindow);
+    on($('btnPresent'), 'click', () => present(true));
+    on(document, 'fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('present')) present(false); });
+    on($('aiExplain'), 'click', () => explainCode($('task').value.trim()));
+    on($('libsSearch'), 'input', renderLibs);
     on($('autorun'), 'change', () => { settings.autorun = $('autorun').checked; local.set('settings', settings); if (settings.autorun) run(); });
     on($('btnConsole'), 'click', () => {
       $('console').hidden = !$('console').hidden;
@@ -969,6 +1293,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
 
     on($('name'), 'change', persist);
     on($('file'), 'change', (e) => { importFile(e.target.files[0]); e.target.value = ''; });
+    on($('assetFile'), 'change', (e) => { importAsset(e.target.files[0]); e.target.value = ''; });
     on(window, 'dragover', (e) => e.preventDefault(), true);
     on(window, 'drop', (e) => {
       const file = e.dataTransfer.files[0];
@@ -1020,7 +1345,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
       bracketPairColorization: { enabled: true }, linkedEditing: true, autoClosingBrackets: 'always', smoothScrolling: true,
       stickyScroll: { enabled: true }, detectIndentation: false,
     });
-    editor.getModel().setEOL(monaco.editor.EndOfLineSequence.LF);
+    const initial = editor.getModel();
     decorations = editor.createDecorationsCollection();
     applySettings();
     Gallery.init({
@@ -1032,8 +1357,8 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
         if (p === project) { $('name').value = name; persist(); } else { p.name = name; p.updated = Date.now(); Store.save(p); }
       },
       download,
-      preview: (p) => withBridge(Languages.preview(p.code, p.lang || 'html')),
-      still: (p) => Languages.preview(p.code, p.lang || 'html'),
+      preview: (p) => withBridge(Languages.preview(bundled(p), p.lang || 'html')),
+      still: (p) => Languages.preview(bundled(p), p.lang || 'html'),
       remove: (p) => {
         Store.remove(p.id);
         if (p !== project) return;
@@ -1043,9 +1368,18 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     });
     Panels.init({
       settings, applySettings, aiChanged, api, backend: backendUrl, share, download,
-      project: () => project, code: () => editor.getValue(), create: createProject,
+      project: () => project, code: () => mainCode(), create: createProject, files: () => projectFiles(project), bundled: () => bundled(project),
+      saveProject: () => { persist(); Store.save(project); },
     });
     bind();
+
+    // Действия ИИ в контекстном меню редактора (правая кнопка мыши).
+    editor.addAction({ id: 'mono-explain', label: 'ИИ: объяснить этот код', contextMenuGroupId: '0_ai', contextMenuOrder: 1, run: () => explainCode('') });
+    editor.addAction({ id: 'mono-task', label: 'ИИ: изменить выделенное…', contextMenuGroupId: '0_ai', contextMenuOrder: 2,
+      keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyK], run: openAI });
+    editor.addAction({ id: 'mono-fix', label: 'ИИ: исправить ошибки', contextMenuGroupId: '0_ai', contextMenuOrder: 3, run: fixWithAI });
+
+    Agent.init(agentHost(), settings.agentEnabled !== false);
 
     // Блоки от ИИ превращаются в замену. Слушаем родителя редактора: сам Monaco
     // перехватывает вставку на своём контейнере раньше любых других обработчиков.
@@ -1064,6 +1398,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
       clearTimeout(saveTimer); saveTimer = setTimeout(persist, 600);
       clearTimeout(runTimer);
       if (view.preview && settings.autorun) runTimer = setTimeout(run, 600);
+      else if (settings.autorun) runTimer = setTimeout(refreshOutside, 600);
     });
     editor.onDidChangeCursorSelection(() => {
       const p = editor.getPosition();
@@ -1087,6 +1422,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
       view.preview = true;
       view.code = true;
     } else openProject(current || Store.all()[0] || Store.create(TEMPLATES.starter[1], 'Без названия'));
+    if (initial && !initial.isDisposed()) initial.dispose();
     const preview = view.preview;
     view.preview = false;
     setView({ preview });
@@ -1094,11 +1430,75 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     setStatus(durable ? 'Ctrl+K — задача для ИИ · Ctrl+F — поиск блоком · Ctrl+V — вставить ответ ИИ'
       : 'Браузер не даёт сохранять проекты: скачивайте файлы вручную');
 
+    if (new URLSearchParams(location.search).get('ui') === 'preview') present(true);
     const shared = new URLSearchParams(location.search).get('p');
     if (shared) loadShared(shared);
     window.mono = { editor, pastePatch, setView, view, changeLanguage }; // для отладки в консоли
     // После приветствия новичку показываем обучение (если он его ещё не проходил и не пропустил).
     Welcome.start(() => { if (!Tour.done()) Tour.start(); });
+  }
+
+  /* ---------- инструменты для ИИ-агентов (WebMCP) ---------- */
+  const fileByName = (name) => (name ? Files.list(project).find((f) => f.name.toLowerCase() === String(name).toLowerCase()) : Files.list(project)[0]);
+  const problemList = () => issues.concat(runtimeErrors).map(({ level, line, col, message }) => ({ level, line, col, message }));
+
+  async function agentChange(name, make, summary) {
+    persist();
+    let f = fileByName(name);
+    if (!f) {
+      f = addFile(String(name || ''), '');
+      if (!f) throw new Error('Invalid file name: ' + name);
+    }
+    if (Files.isAsset(f)) throw new Error('Image files cannot be edited');
+    if (f.id !== active) switchTab(f.id);
+    const before = editor.getValue();
+    const after = Patch.eol(make(before));
+    if (after === before) return { ok: true, file: f.name, changed: false };
+    if (settings.agentConfirm !== false) {
+      const answer = await showDiff(before, after, { title: 'ИИ-агент предлагает изменение' + (summary ? ': ' + summary : ''), reason: 'Файл ' + f.name });
+      if (answer !== 'yes') return { ok: false, error: 'The user rejected the change' };
+    }
+    replaceDocument(after, 'Агент: ' + (summary || 'изменение ' + f.name).slice(0, 60));
+    return { ok: true, file: f.name, changed: true, errors: problemList().filter((i) => i.level === 'error') };
+  }
+
+  function agentHost() {
+    return {
+      describe: () => ({
+        name: project.name,
+        language: Languages.name(project.lang || 'html'),
+        files: Files.list(project).map((f) => ({ name: f.name, kind: Files.isAsset(f) ? 'image' : Languages.name(f.id === 'main' ? project.lang || 'html' : Files.langOf(f.name)) })),
+        activeFile: activeName(),
+        problems: problemList().length,
+        previewVisible: view.preview,
+      }),
+      read: (name) => {
+        persist();
+        const f = fileByName(name);
+        if (!f) throw new Error('No such file: ' + name);
+        return Files.isAsset(f) ? { name: f.name, image: true } : { name: f.name, content: models.get(f.id).getValue() };
+      },
+      write: ({ name, content, summary }) => agentChange(name, () => String(content), summary),
+      patch: ({ name, patch, summary }) => agentChange(name, (source) => {
+        const made = AI.toDraft(source, Patch.parseReply(String(patch)), false);
+        if (!made.ok) throw new Error(made.problems.join('; '));
+        return made.draft;
+      }, summary),
+      problems: () => { check(); return problemList(); },
+      console: () => [...$('console').children].slice(-80).map((d) => ({ type: d.className, text: d.textContent })),
+      projects: () => Store.all().map((p) => ({ name: p.name, language: Languages.name(p.lang || 'html'), updated: new Date(p.updated).toISOString(), open: p === project })),
+      open: (name) => {
+        const p = Store.all().find((x) => x.name === name);
+        if (!p) throw new Error('No project named ' + name);
+        openProject(p);
+        return { ok: true };
+      },
+      create: ({ name, language, content }) => {
+        createProject(Patch.eol(String(content)), String(name || 'Без названия'), Languages.LIST[language] ? language : 'html');
+        if (!view.preview && Languages.canPreview(project.lang || 'html')) setView({ preview: true });
+        return { ok: true, name: project.name };
+      },
+    };
   }
 
   async function welcomePage() {
@@ -1109,6 +1509,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
     return TEMPLATES.starter[1];
   }
 
+  if (window.MONO_FRAMED) return;
   Themes.apply(settings);
   document.body.dataset.layout = settings.layout;
   $('editor').append(h('div', { class: 'loading' }, 'Загружаю редактор…'));

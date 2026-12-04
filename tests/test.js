@@ -191,3 +191,33 @@ test('ИИ получает название языка в промте', () => 
   assert.ok(m[0].content.includes('ONE Python file'));
   assert.ok(AI.SYSTEM_EDIT.includes('ONE HTML file'));
 });
+
+test('несколько файлов: сборка страницы и подключение', () => {
+  const F = require('../js/files.js');
+  const p = { code: '<html>\n<head>\n  <link rel="stylesheet" href="style.css">\n</head>\n<body>\n  <img src="a.png">\n  <script src="./app.js"></script>\n</body>\n</html>',
+    files: [{ id: 'a', name: 'style.css', code: 'b{background:url("a.png")}' }, { id: 'b', name: 'app.js', code: 'x</script>' }, { id: 'c', name: 'a.png', data: 'data:image/png;base64,QQ==' }] };
+  const out = F.bundle(p);
+  assert.ok(out.includes('<style data-file="style.css">b{background:url("data:image/png;base64,QQ==")}</style>'));
+  assert.ok(out.includes('<img src="data:image/png;base64,QQ==">'));
+  assert.ok(out.includes('<script data-file="app.js">x<\\/script></script>'));
+  const linked = F.link('<html>\n<head>\n</head>\n<body>\n</body>\n</html>', 'style.css');
+  assert.ok(linked.includes('<link rel="stylesheet" href="style.css">') && F.link(linked, 'style.css') === linked);
+  assert.equal(F.mainName({ lang: 'python' }), 'index.py');
+  assert.ok(!F.validName('../x.js') && F.validName('style.css'));
+});
+
+test('библиотеки: подключение и удаление без следов', () => {
+  const L = require('../js/libraries.js');
+  const html = '<!doctype html>\n<html>\n<head>\n  <title>x</title>\n</head>\n<body></body>\n</html>\n';
+  let out = html;
+  for (const id of ['tailwind', 'react', 'three', 'bootstrap']) out = L.add(out, id);
+  assert.ok(L.has(out, 'react') && out.includes('"three"') && out.includes('bootstrap.min.css'));
+  for (const id of ['react', 'tailwind', 'three', 'bootstrap']) out = L.remove(out, id);
+  assert.equal(out, html);
+});
+
+test('zip: корректный архив', () => {
+  const { zip, crc32 } = require('../js/zip.js');
+  assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
+  assert.ok(zip([{ name: 'a.txt', data: 'привет' }]).size > 22);
+});
