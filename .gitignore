@@ -1,0 +1,5 @@
+node_modules/
+desktop/app/
+desktop/dist/
+desktop/build/
+desktop/app-info.json

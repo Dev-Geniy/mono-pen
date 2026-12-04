@@ -1,0 +1,77 @@
+# Собирает программу для ПК, когда в js/version.js появилась новая версия.
+name: Программа для ПК
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      build: ${{ steps.release.outputs.build }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node --test tests/test.js
+      - id: release
+        name: Черновик релиза, если этой версии ещё нет
+        run: |
+          version=$(node -p "require('./desktop/version.js').version")
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          draft=$(gh release view "$tag" --json isDraft -q .isDraft 2>/dev/null || echo none)
+          if [ "$draft" = "false" ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "Версия $version уже выпущена. Для новой: node scripts/release.js X.Y.Z \"что нового\""
+            exit 0
+          fi
+          if [ "$draft" = "none" ]; then
+            node -p "require('./desktop/version.js').notes.map((n) => '- ' + n).join('\n')" > notes.md
+            gh release create "$tag" --draft --title "mono $version" --notes-file notes.md --target "$GITHUB_SHA"
+          fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    if: needs.prepare.outputs.build == 'true'
+    strategy:
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: desktop
+      - run: npm run dist
+        working-directory: desktop
+      - name: Файлы в релиз
+        shell: bash
+        working-directory: desktop/dist
+        run: |
+          shopt -s nullglob
+          gh release upload "${{ needs.prepare.outputs.tag }}" *.exe *.AppImage *.blockmap latest*.yml --clobber
+
+  publish:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release edit "${{ needs.prepare.outputs.tag }}" --draft=false --latest

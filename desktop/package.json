@@ -1,0 +1,20 @@
+{
+  "name": "mono-editor",
+  "productName": "mono",
+  "version": "2.0.0",
+  "description": "Редактор одного HTML-файла с ИИ-помощником",
+  "author": "Dev-Geniy",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "node prepare.js && electron .",
+    "dist": "node prepare.js && electron-builder --config builder.config.js --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  }
+}
