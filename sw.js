@@ -32,7 +32,11 @@ self.addEventListener('fetch', (event) => {
     let key = event.request;
     if (event.request.mode === 'navigate') {
       if (url.pathname === scope || url.pathname === scope + 'index.html') key = './';
-      else if (url.pathname.endsWith('/')) key = url.pathname + 'index.html';
+      else {
+        // Лендинг и другие страницы: сначала свежая версия из сети, без сети — из кэша.
+        try { return await fetch(event.request, { cache: 'no-cache' }); }
+        catch (e) { key = url.pathname.endsWith('/') ? url.pathname + 'index.html' : event.request; }
+      }
     }
     const hit = await cache.match(key, { ignoreSearch: true });
     return hit || fetch(event.request);
