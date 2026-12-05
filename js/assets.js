@@ -125,6 +125,7 @@ self.MONO_ASSETS = [
  "vendor/monaco/vs/nls.messages.ru.js",
  "vendor/qrcode.js",
  "icons/apple-touch-icon.png",
+ "icons/chernov.png",
  "icons/favicon-32.png",
  "icons/favicon.svg",
  "icons/icon-192.png",

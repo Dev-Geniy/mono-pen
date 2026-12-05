@@ -72,6 +72,15 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px
 .popup button[aria-checked=true]{color:var(--accent);font-weight:600}
 .popup button[aria-checked=true]::after{content:"✓";margin-left:auto}
 .popup hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+.dev{display:inline-flex;align-items:center;gap:6px;color:var(--muted);text-decoration:none;font-size:12px;white-space:nowrap}
+.dev img{width:20px;height:20px;border-radius:50%;object-fit:cover;flex:none;background:var(--soft)}
+.dev b{color:var(--text);font-weight:650}
+.dev:hover b{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+#menuDev .dev{padding:7px 11px}
+.box.dev-card{flex-direction:row;align-items:center;gap:14px}
+.dev-card img{border-radius:50%;object-fit:cover}
+.dev-card div{display:flex;flex-direction:column;gap:2px}
+.dev-card a{font-size:16px;text-decoration:none}
 .swatch{width:14px;height:14px;border-radius:50%;flex:none;border:1px solid rgba(128,128,128,.4)}
 
 /* ---------- рабочая область ---------- */

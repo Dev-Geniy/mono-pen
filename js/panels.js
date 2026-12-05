@@ -227,6 +227,11 @@
   function about() {
     return [
       h('h3', {}, 'MonoPen ' + self.MONO_VERSION),
+      h('div', { class: 'box dev-card' },
+        h('img', { src: new URL('icons/chernov.png', document.baseURI).href, alt: '', width: 48, height: 48 }),
+        h('div', {}, h('span', { class: 'muted small' }, 'Разработчик'),
+          h('a', { href: UI.DEVELOPER.url, target: '_blank', rel: 'noopener' }, h('b', {}, 'Chernov Agency')),
+          h('span', { class: 'muted small' }, 'Сайты, реклама и ИИ-решения · chernov.men'))),
       h('div', { class: 'row' }, h('button', { class: 'primary', onclick: () => { $('settings').close(); Tour.start(); } }, 'Как это работает?'),
         h('a', { class: 'chip', href: new URL('landing/', document.baseURI).href, target: '_blank', rel: 'noopener' }, 'Страница MonoPen ↗')),
       h('p', { class: 'muted small' }, 'Что нового:'),

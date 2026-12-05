@@ -77,7 +77,7 @@
       h('p', { class: 'small muted' }, 'MonoPen бесплатный. Если он вам помогает, поддержите развитие донатом:'),
       donate(),
       installBlock(),
-      h('p', { class: 'muted small' }, 'Версия ' + self.MONO_VERSION),
+      h('div', { class: 'row small muted' }, 'Версия ' + self.MONO_VERSION, h('span', { class: 'grow' }), UI.developer()),
     ].filter(Boolean));
   }
 

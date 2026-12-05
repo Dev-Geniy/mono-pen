@@ -5,6 +5,7 @@ const [owner, name] = repo.split('/');
 module.exports = {
   appId: 'io.github.devgeniy.mono',
   productName: 'MonoPen',
+  copyright: '© 2026 Chernov Agency · chernov.men',
   extraMetadata: { version },
   directories: { output: 'dist' },
   files: ['main.js', 'preload.js', 'app-info.json', 'app/**/*'],

@@ -3,7 +3,7 @@
   "productName": "MonoPen",
   "version": "2.0.0",
   "description": "Бесплатный редактор кода с ИИ-помощником",
-  "author": "Dev-Geniy",
+  "author": "Chernov Agency",
   "private": true,
   "main": "main.js",
   "scripts": {

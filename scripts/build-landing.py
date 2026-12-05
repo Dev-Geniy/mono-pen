@@ -22,10 +22,11 @@ faq = [(htmllib.unescape(q), htmllib.unescape(re.sub(r'<[^>]+>', '', a)))
 graph = {
   '@context': 'https://schema.org',
   '@graph': [
-    {'@type': 'WebSite', '@id': SITE + '#site', 'name': 'MonoPen', 'url': SITE, 'inLanguage': 'ru'},
+    {'@type': 'Organization', '@id': 'https://chernov.men/#org', 'name': 'Chernov Agency', 'url': 'https://chernov.men/', 'logo': SITE + 'icons/chernov.png'},
+    {'@type': 'WebSite', '@id': SITE + '#site', 'name': 'MonoPen', 'url': SITE, 'inLanguage': 'ru', 'publisher': {'@id': 'https://chernov.men/#org'}},
     {'@type': 'SoftwareApplication', 'name': 'MonoPen', 'url': SITE + 'landing/',
      'applicationCategory': 'DeveloperApplication', 'operatingSystem': 'Web, Windows 10, Windows 11, Linux',
-     'softwareVersion': version, 'inLanguage': 'ru', 'isAccessibleForFree': True,
+     'softwareVersion': version, 'author': {'@id': 'https://chernov.men/#org'}, 'publisher': {'@id': 'https://chernov.men/#org'}, 'inLanguage': 'ru', 'isAccessibleForFree': True,
      'description': 'Бесплатный редактор кода с ИИ: живой предпросмотр, проверка ошибок, 21 язык, публикация сайта на GitHub Pages.',
      'image': SITE + 'landing/og-image.jpg', 'screenshot': SITE + 'landing/og-image.jpg',
      'downloadUrl': 'https://github.com/Dev-Geniy/mono-pen/releases/latest',

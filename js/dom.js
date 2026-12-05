@@ -68,5 +68,12 @@
   const ask = (message, value = '') => dialog(message, value, 'Готово');
   const confirmBox = (message, okLabel = 'Да') => dialog(message, null, okLabel);
 
-  window.UI = { $, h, local, copy, repo, siteUrl, ask, confirm: confirmBox };
+  // Подпись разработчика с логотипом: в приветствии, меню и «О программе».
+  const DEVELOPER = { name: 'Chernov Agency', url: 'https://chernov.men/' };
+  const developer = (prefix = 'Разработчик') => h('a', { class: 'dev', href: DEVELOPER.url, target: '_blank', rel: 'noopener', title: 'Сайт разработчика: chernov.men' },
+    h('span', { class: 'dev-label' }, prefix),
+    h('img', { src: new URL('icons/chernov.png', document.baseURI).href, alt: '', width: 20, height: 20 }),
+    h('b', {}, DEVELOPER.name));
+
+  window.UI = { $, h, local, copy, repo, siteUrl, ask, confirm: confirmBox, developer, DEVELOPER };
 })();

@@ -6,7 +6,8 @@
   <title>MonoPen — бесплатный онлайн-редактор кода с ИИ</title>
   <meta name="description" content="Бесплатный редактор HTML, CSS, JavaScript и ещё 18 языков: живой предпросмотр, ИИ-правки, проверка ошибок. В браузере, на Windows и Linux.">
   <meta name="keywords" content="онлайн редактор кода, редактор HTML, редактор кода с ИИ, аналог CodePen, живой предпросмотр, HTML CSS JavaScript онлайн, бесплатный редактор кода">
-  <meta name="author" content="MonoPen">
+  <meta name="author" content="Chernov Agency">
+  <link rel="author" href="https://chernov.men/">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
   <meta name="application-name" content="MonoPen">
   <link rel="canonical" href="https://dev-geniy.github.io/mono-pen/landing/">
@@ -199,7 +200,11 @@
     .final h2 { font-size: clamp(36px, 5.5vw, 64px); max-width: 16ch; margin: 0 auto 30px; }
     .final .cta { justify-content: center; }
     footer { padding: 30px 0 40px; color: var(--slate); font-size: 14px; border-top: 1px solid var(--line); }
-    footer .wrap { display: flex; flex-wrap: wrap; gap: 20px; justify-content: space-between; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 20px; justify-content: space-between; align-items: center; }
+    footer .dev { display: inline-flex; align-items: center; gap: 10px; color: var(--slate); text-decoration: none; }
+    footer .dev img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--line); }
+    footer .dev b { color: var(--graphite); font-size: 15px; }
+    footer .dev:hover b { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 
     /* окно загрузки */
     .modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 18px; background: rgba(16, 14, 32, .55); backdrop-filter: blur(6px); opacity: 0; transition: opacity .2s; }
@@ -542,7 +547,9 @@
   <footer>
     <div class="wrap">
       <span>MonoPen — бесплатный редактор кода с ИИ</span>
-      <a href="https://github.com/Dev-Geniy/mono-pen" target="_blank" rel="noopener">Исходный код на GitHub</a>
+      <a class="dev" href="https://chernov.men/" target="_blank" rel="noopener author" title="Сайт разработчика: chernov.men">
+        <span>Разработчик</span><img data-asset="icons/chernov.png" src="../icons/chernov.png" alt="" width="28" height="28"><b>Chernov Agency</b>
+      </a>
     </div>
   </footer>
 
@@ -577,7 +584,10 @@
       try { inApp = inApp || window.top !== window.self; } catch (e) { inApp = true; }
       if (inApp) document.documentElement.classList.add('in-app');
       // В проекте адрес картинок другой, поэтому логотипы берутся с сайта.
-      if (location.protocol === 'about:') $$('img[data-logo]').forEach((img) => { img.src = SITE + 'landing/logos/' + img.dataset.logo + '.svg'; });
+      if (location.protocol === 'about:') {
+        $$('img[data-logo]').forEach((img) => { img.src = SITE + 'landing/logos/' + img.dataset.logo + '.svg'; });
+        $$('img[data-asset]').forEach((img) => { img.src = SITE + img.dataset.asset; });
+      }
 
       // Кнопки стартового проекта управляют самим редактором.
       $$('[data-action]').forEach((b) => b.addEventListener('click', () => parent.postMessage({ mono: 1, type: 'action', action: b.dataset.action }, '*')));

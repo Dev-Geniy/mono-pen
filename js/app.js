@@ -1378,6 +1378,7 @@ ${script ? '  <script>\n' + script + '\n  </scr' + 'ipt>\n' : ''}</body>
       saveProject: () => { persist(); Store.save(project); },
     });
     bind();
+    $('menuDev').append(UI.developer());
 
     // Действия ИИ в контекстном меню редактора (правая кнопка мыши).
     editor.addAction({ id: 'mono-explain', label: 'ИИ: объяснить этот код', contextMenuGroupId: '0_ai', contextMenuOrder: 1, run: () => explainCode('') });
