@@ -42,7 +42,8 @@
       parts.push(h('button', { class: 'chip', onclick: async () => { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; render(); } }, 'Установить как приложение'));
     }
     if (repo()) {
-      parts.push(h('a', { class: 'chip', href: 'https://github.com/' + repo() + '/releases/latest', target: '_blank', rel: 'noopener' }, 'Скачать программу для ПК'));
+      // Ведёт на страницу релизов, а не на сам файл: человек сам выбирает, что скачать.
+      parts.push(h('a', { class: 'small muted', href: 'https://github.com/' + repo() + '/releases/latest', target: '_blank', rel: 'noopener' }, 'Программа для ПК — страница релизов ↗'));
     }
     if (!parts.length && !standalone) parts.push(h('span', { class: 'muted' }, 'Установка: меню браузера → «Установить приложение».'));
     return parts.length ? h('div', { class: 'row' }, parts) : null;

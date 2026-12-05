@@ -62,7 +62,7 @@
         "url": "https://dev-geniy.github.io/mono-pen/landing/",
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "Web, Windows 10, Windows 11, Linux",
-        "softwareVersion": "2.3.3",
+        "softwareVersion": "2.3.4",
         "author": {
           "@id": "https://chernov.men/#org"
         },
@@ -123,7 +123,7 @@
             "name": "Windows предупреждает при установке. Это нормально?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "Да. Программа бесплатная и пока без платной цифровой подписи, поэтому Windows показывает «Система Windows защитила ваш компьютер». Нажмите «Подробнее» → «Выполнить в любом случае». Исходный код открыт на GitHub."
+              "text": "Программа бесплатная и пока без платной цифровой подписи, поэтому Windows может показать «Система Windows защитила ваш компьютер». Скачивайте её только со страницы релизов проекта на GitHub (ссылка внизу страницы): там же открыт исходный код. Если сомневаетесь, пользуйтесь версией в браузере — она ничего не устанавливает."
             }
           },
           {
@@ -279,7 +279,8 @@
 
     .get { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
     .platform { display: flex; flex-direction: column; gap: 12px; padding: 30px; border-radius: 22px; border: 1.5px solid var(--line); text-align: left; background: var(--paper); color: var(--graphite); font: inherit; cursor: pointer; text-decoration: none; transition: border-color .15s, transform .15s, box-shadow .15s; position: relative; }
-    .platform:hover { border-color: var(--ink); transform: translateY(-3px); box-shadow: 0 20px 44px rgba(22, 21, 31, .08); }
+    a.platform:hover { border-color: var(--ink); transform: translateY(-3px); box-shadow: 0 20px 44px rgba(22, 21, 31, .08); }
+    .platform.info { cursor: default; }
     .platform .os { width: 64px; height: 64px; display: grid; place-items: center; margin-bottom: 6px; }
     .platform .os img { width: 60px; height: 60px; }
     .platform .os .i { width: 56px; height: 56px; color: var(--ink); }
@@ -287,8 +288,6 @@
     .platform .go { margin-top: auto; padding-top: 10px; font-weight: 700; color: var(--ink); display: flex; align-items: center; gap: 8px; }
     .platform .go .i { width: 18px; height: 18px; }
     .platform .meta { font-size: 13px; color: var(--slate); min-height: 20px; }
-    .platform.yours { border-color: var(--ink); box-shadow: 0 0 0 3px rgba(75, 61, 245, .12); }
-    .platform.yours::after { content: "Для вашего устройства"; position: absolute; top: 18px; right: 18px; font: 700 12px system-ui, sans-serif; color: #fff; background: var(--ink); padding: 4px 10px; border-radius: 99px; }
 
     .gift { display: grid; grid-template-columns: 1.2fr 1fr; gap: 48px; align-items: center; }
     .wallet { background: var(--paper); border: 1.5px solid var(--line); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 10px; }
@@ -310,37 +309,12 @@
     .final .cta { justify-content: center; }
     footer { padding: 30px 0 40px; color: var(--slate); font-size: 14px; border-top: 1px solid var(--line); }
     footer .wrap { display: flex; flex-wrap: wrap; gap: 20px; justify-content: space-between; align-items: center; }
+    .quiet-link { color: var(--slate); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+    .quiet-link:hover { color: var(--graphite); }
     footer .dev { display: inline-flex; align-items: center; gap: 10px; color: var(--slate); text-decoration: none; }
     footer .dev img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; box-shadow: 0 0 0 2px var(--paper), 0 0 0 3px var(--line); }
     footer .dev b { color: var(--graphite); font-size: 15px; }
     footer .dev:hover b { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
-
-    /* окно загрузки */
-    .modal { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 18px; background: rgba(16, 14, 32, .55); backdrop-filter: blur(6px); opacity: 0; transition: opacity .2s; }
-    .modal.open { opacity: 1; }
-    .modal[hidden] { display: none; }
-    .sheet { width: min(560px, 100%); max-height: calc(100vh - 36px); overflow: auto; background: var(--paper); border-radius: 24px; padding: 30px; box-shadow: 0 40px 100px rgba(10, 8, 30, .4); position: relative; transform: translateY(12px) scale(.98); transition: transform .25s; }
-    .modal.open .sheet { transform: none; }
-    .close { position: absolute; top: 16px; right: 16px; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--mist); color: var(--graphite); cursor: pointer; display: grid; place-items: center; }
-    .close .i { width: 18px; height: 18px; }
-    .sheet .top-mark { width: 60px; height: 60px; border-radius: 18px; background: rgba(75, 61, 245, .1); color: var(--ink); display: grid; place-items: center; margin-bottom: 16px; }
-    .sheet .top-mark .i { width: 30px; height: 30px; }
-    .sheet h3 { font-size: 26px; }
-    .sheet .sub { color: var(--slate); margin: 6px 0 22px; font-size: 15px; }
-    .progress { height: 4px; border-radius: 4px; background: var(--mist); overflow: hidden; margin: -10px 0 22px; }
-    .progress i { display: block; height: 100%; width: 40%; background: var(--ink); animation: slide 1.1s ease-in-out infinite; }
-    @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
-    .install { list-style: none; margin: 0 0 18px; padding: 0; counter-reset: k; display: flex; flex-direction: column; gap: 12px; }
-    .install li { counter-increment: k; display: grid; grid-template-columns: 30px 1fr; gap: 12px; font-size: 15.5px; }
-    .install li::before { content: counter(k); width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: #fff; font-weight: 800; font-size: 14px; display: grid; place-items: center; }
-    .install small { display: block; color: var(--slate); font-size: 14px; margin-top: 2px; }
-    .install code { font: 13px var(--mono); background: var(--mist); padding: 1px 6px; border-radius: 5px; }
-    .retry { font-size: 14px; color: var(--slate); }
-    .thanks { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; font-size: 15px; color: var(--slate); }
-    .thanks strong { color: var(--graphite); display: flex; align-items: center; gap: 8px; }
-    .thanks strong .i { color: var(--signal); width: 20px; height: 20px; }
-    .thanks .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    .thanks code { font: 12.5px var(--mono); background: var(--mist); padding: 8px 10px; border-radius: 8px; overflow-wrap: anywhere; flex: 1; min-width: 200px; }
 
     /* появление блоков при прокрутке: один раз и только если движение разрешено */
     .anim .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; transition-delay: var(--d, 0s); }
@@ -381,7 +355,7 @@
         <a href="#features">Возможности</a>
         <a href="#howto">Как пользоваться</a>
         <a href="#langs">Языки</a>
-        <a href="#download">Скачать</a>
+        <a href="#download">Платформы</a>
         <a href="#faq">Вопросы</a>
       </nav>
       <a class="btn main site-only" href="https://dev-geniy.github.io/mono-pen/" target="_blank" rel="noopener">Открыть редактор</a>
@@ -394,7 +368,7 @@
           <p class="lead">MonoPen показывает код и результат рядом, сам находит ошибки и вносит точные правки по вашей просьбе. Бесплатно, без регистрации, даже без интернета.</p>
           <div class="cta site-only">
             <a class="btn main" href="https://dev-geniy.github.io/mono-pen/" target="_blank" rel="noopener"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /> <path d="M20 2v4" /> <path d="M22 4h-4" /> <circle cx="4" cy="20" r="2" /> </svg> Открыть MonoPen бесплатно</a>
-            <button class="btn ghost" type="button" data-download="auto" id="heroDownload"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /> </svg> <span>Скачать на компьютер</span></button>
+            <a class="btn ghost" href="#features"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /> <path d="M20 2v4" /> <path d="M22 4h-4" /> <circle cx="4" cy="20" r="2" /> </svg> Что умеет MonoPen</a>
           </div>
           <div class="cta app-only">
             <button class="btn main app-only" type="button" data-action="tour"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /> </svg> Пройти обучение за минуту</button>
@@ -577,20 +551,18 @@
           <span class="meta">Chrome, Edge, Safari, Firefox</span>
           <span class="go">Открыть редактор <svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M7 7h10v10" /> <path d="M7 17 17 7" /> </svg></span>
         </a>
-        <button class="platform reveal" type="button" data-download="win" data-platform="win" style="--d:.08s">
+        <div class="platform info reveal" data-platform="win" style="--d:.08s">
           <span class="os"><img data-logo="windows" src="logos/windows.svg" alt=""></span>
           <h3>Windows</h3>
           <p>Программа с установщиком, ярлыком на рабочем столе и автоматическими обновлениями.</p>
-          <span class="meta" data-meta="win">Windows 10 и 11, 64 бит</span>
-          <span class="go"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /> </svg> Скачать для Windows</span>
-        </button>
-        <button class="platform reveal" type="button" data-download="linux" data-platform="linux" style="--d:.16s">
+          <span class="meta">Windows 10 и 11, 64 бит</span>
+        </div>
+        <div class="platform info reveal" data-platform="linux" style="--d:.16s">
           <span class="os"><img data-logo="linux" src="logos/linux.svg" alt=""></span>
           <h3>Linux</h3>
-          <p>Один файл AppImage: скачайте, разрешите запуск и работайте. Обновляется сам.</p>
-          <span class="meta" data-meta="linux">Ubuntu, Debian, Fedora и другие, 64 бит</span>
-          <span class="go"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /> </svg> Скачать для Linux</span>
-        </button>
+          <p>Один файл AppImage без установки. Обновляется сам.</p>
+          <span class="meta">Ubuntu, Debian, Fedora и другие, 64 бит</span>
+        </div>
       </div>
     </div>
   </section>
@@ -626,7 +598,7 @@
       </details>
       <details>
         <summary>Windows предупреждает при установке. Это нормально?</summary>
-        <p>Да. Программа бесплатная и пока без платной цифровой подписи, поэтому Windows показывает «Система Windows защитила ваш компьютер». Нажмите «Подробнее» → «Выполнить в любом случае». Исходный код открыт на GitHub.</p>
+        <p>Программа бесплатная и пока без платной цифровой подписи, поэтому Windows может показать «Система Windows защитила ваш компьютер». Скачивайте её только со страницы релизов проекта на GitHub (ссылка внизу страницы): там же открыт исходный код. Если сомневаетесь, пользуйтесь версией в браузере — она ничего не устанавливает.</p>
       </details>
       <details>
         <summary>Какие языки можно запускать?</summary>
@@ -655,35 +627,16 @@
 
   <footer>
     <div class="wrap">
-      <span>MonoPen — бесплатный редактор кода с ИИ</span>
+      <span>MonoPen — бесплатный редактор кода с ИИ · <a class="quiet-link" href="https://github.com/Dev-Geniy/mono-pen/releases/latest" target="_blank" rel="noopener">программа для ПК (GitHub Releases)</a></span>
       <a class="dev" href="https://chernov.men/" target="_blank" rel="noopener author" title="Сайт разработчика: chernov.men">
         <span>Разработчик</span><img data-asset="icons/chernov.png" src="../icons/chernov.png" alt="" width="28" height="28"><b>Chernov Agency</b>
       </a>
     </div>
   </footer>
 
-  <div class="modal" id="dl" hidden role="dialog" aria-modal="true" aria-labelledby="dlTitle">
-    <div class="sheet">
-      <button class="close" type="button" data-close aria-label="Закрыть"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M18 6 6 18" /> <path d="m6 6 12 12" /> </svg></button>
-      <div class="top-mark"><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /> </svg></div>
-      <h3 id="dlTitle">Загрузка началась</h3>
-      <p class="sub" id="dlSub">MonoPen для Windows</p>
-      <div class="progress" id="dlProgress" hidden><i></i></div>
-      <ol class="install" id="dlSteps"></ol>
-      <p class="retry">Загрузка не началась? <a id="dlDirect" href="https://github.com/Dev-Geniy/mono-pen/releases/latest">Скачать напрямую</a></p>
-      <div class="thanks">
-        <strong><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /> </svg> Спасибо, что выбрали MonoPen</strong>
-        <span>Он полностью бесплатный. Если программа вам пригодится, можно поддержать развитие: USDT, сеть TRC-20.</span>
-        <div class="row"><code class="wallet-address">TUzZTShJoWE889oA6sT5RRqRuY1efsvsFH</code><button class="copy" type="button" data-copy-wallet><svg class="i" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" > <rect width="14" height="14" x="8" y="8" rx="2" ry="2" /> <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /> </svg> <span>Скопировать</span></button></div>
-      </div>
-    </div>
-  </div>
-
   <script>
     (() => {
-      const REPO = 'Dev-Geniy/mono-pen';
       const SITE = 'https://dev-geniy.github.io/mono-pen/';
-      const RELEASES = 'https://github.com/' + REPO + '/releases/latest';
       const $ = (s, el = document) => el.querySelector(s);
       const $$ = (s, el = document) => [...el.querySelectorAll(s)];
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -732,106 +685,6 @@
         catch (e) { getSelection().selectAllChildren(b.parentElement.querySelector('.wallet-address')); label.textContent = 'Выделено: Ctrl+C'; }
       }));
 
-      /* ---------- скачивание программы ---------- */
-      const ua = navigator.userAgent;
-      const platform = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '').toLowerCase();
-      const mobile = /android|iphone|ipad|mobile/i.test(ua);
-      const yours = mobile ? 'web' : /win/.test(platform) || /windows/i.test(ua) ? 'win' : /linux/.test(platform) && !/android/i.test(ua) ? 'linux' : 'web';
-      const card = $('[data-platform="' + yours + '"]');
-      if (card) card.classList.add('yours');
-      const hero = $('#heroDownload');
-      if (hero) {
-        if (yours === 'web') hero.hidden = true;
-        else $('span', hero).textContent = yours === 'win' ? 'Скачать для Windows' : 'Скачать для Linux';
-        hero.dataset.download = yours;
-      }
-
-      const PATTERN = { win: /\.exe$/i, linux: /\.AppImage$/i };
-      const size = (b) => (b / 1048576).toFixed(0) + ' МБ';
-      let release = null;
-      const releaseReady = inApp ? Promise.resolve(null) : fetch('https://api.github.com/repos/' + REPO + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' } })
-        .then((r) => (r.ok ? r.json() : null)).then((data) => { release = data; return data; }).catch(() => null);
-      const asset = (os) => release && (release.assets || []).find((a) => PATTERN[os].test(a.name));
-      releaseReady.then(() => {
-        for (const os of ['win', 'linux']) {
-          const a = asset(os), meta = $('[data-meta="' + os + '"]');
-          if (a && meta) meta.textContent = 'Версия ' + release.tag_name.replace(/^v/, '') + ' · ' + size(a.size);
-        }
-      });
-
-      const STEPS = {
-        win: (file) => [
-          ['Откройте файл ' + file, 'Он в папке «Загрузки» или в панели загрузок браузера.'],
-          ['Если появится «Система Windows защитила ваш компьютер», нажмите «Подробнее» → «Выполнить в любом случае»', 'Обычное предупреждение для бесплатных программ без платной подписи.'],
-          ['Выберите папку и нажмите «Установить»', 'Ярлык MonoPen появится на рабочем столе. Обновления приходят сами.'],
-        ],
-        linux: (file) => [
-          ['Разрешите запуск файла ' + file, 'Свойства файла → «Права» → «Разрешить выполнение как программы». Или в терминале: chmod +x ' + file],
-          ['Запустите его двойным щелчком', 'Установка не нужна: всё в одном файле.'],
-          ['Работайте', 'При выходе новой версии MonoPen предложит обновиться.'],
-        ],
-      };
-
-      const modal = $('#dl');
-      let lastFocus = null;
-      function openModal() {
-        lastFocus = document.activeElement;
-        modal.hidden = false;
-        requestAnimationFrame(() => modal.classList.add('open'));
-        $('.close', modal).focus();
-      }
-      function closeModal() {
-        modal.classList.remove('open');
-        setTimeout(() => { modal.hidden = true; }, 200);
-        if (lastFocus) lastFocus.focus();
-      }
-      modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('[data-close]')) closeModal(); });
-      addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) closeModal(); });
-
-      function renderSteps(os, file) {
-        const list = $('#dlSteps');
-        list.textContent = '';
-        for (const [title, note] of STEPS[os](file)) {
-          const li = document.createElement('li');
-          const div = document.createElement('div');
-          div.textContent = title;
-          const small = document.createElement('small');
-          small.textContent = note;
-          div.append(small);
-          li.append(div);
-          list.append(li);
-        }
-      }
-
-      async function download(os) {
-        if (inApp) { open(RELEASES, '_blank', 'noopener'); return; }
-        const name = os === 'win' ? 'Windows' : 'Linux';
-        $('#dlTitle').textContent = 'Готовим загрузку…';
-        $('#dlSub').textContent = 'MonoPen для ' + name;
-        $('#dlProgress').hidden = false;
-        renderSteps(os, os === 'win' ? 'MonoPen-setup.exe' : 'MonoPen.AppImage');
-        openModal();
-        await releaseReady;
-        $('#dlProgress').hidden = true;
-        const a = asset(os);
-        if (!a) {
-          $('#dlTitle').textContent = 'Откройте страницу загрузки';
-          $('#dlSub').textContent = 'Не удалось получить ссылку на файл. Скачайте его со страницы релиза.';
-          $('#dlDirect').href = RELEASES;
-          return;
-        }
-        $('#dlTitle').textContent = 'Загрузка началась';
-        $('#dlSub').textContent = 'MonoPen ' + release.tag_name.replace(/^v/, '') + ' для ' + name + ' · ' + size(a.size);
-        $('#dlDirect').href = a.browser_download_url;
-        renderSteps(os, a.name);
-        const link = document.createElement('a');
-        link.href = a.browser_download_url;
-        link.rel = 'noopener';
-        document.body.append(link);
-        link.click();
-        link.remove();
-      }
-      $$('[data-download]').forEach((b) => b.addEventListener('click', () => download(b.dataset.download)));
     })();
   </script>
 </body>
